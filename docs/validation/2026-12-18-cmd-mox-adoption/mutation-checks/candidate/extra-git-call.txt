@@ -1,0 +1,110 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_documented_workflow_cleans_temporary_files[success-commit] ________
+
+tmp_path = PosixPath('/tmp/pytest-of-leynos/pytest-264291/test_documented_workflow_clean0')
+workflow = _DocumentedWorkflow(name='commit', skill_path=PosixPath('skills/commit-message/SKILL.md'), directory_variable='COMMIT_...eanup_commit_message', artefact_name='COMMIT_MSG.md', command_name='git', command_calls=4, failure_subcommand='commit')
+case = _WorkflowCase(name='success', expected_status=0, remove_artefact=False)
+cmd_mox = <cmd_mox.controller.CmdMox object at 0x454e4f15690>
+
+    @pytest.mark.cmd_mox(auto_lifecycle=False)
+    @pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda workflow: workflow.name)
+    @pytest.mark.parametrize("case", CASES, ids=lambda case: case.name)
+    def test_documented_workflow_cleans_temporary_files(
+        tmp_path: Path,
+        workflow: _DocumentedWorkflow,
+        case: _WorkflowCase,
+        cmd_mox: CmdMox,
+    ) -> None:
+        """Run each complete workflow through explicit and EXIT-trap cleanup paths."""
+        temporary_directory = tmp_path / "temporary"
+        sibling_directory = tmp_path / "sibling"
+        artefact_path = temporary_directory / workflow.artefact_name
+        temporary_directory.mkdir()
+        sibling_directory.mkdir()
+        (tmp_path / "parent.sentinel").write_text("parent", encoding="utf-8")
+        (sibling_directory / "sibling.sentinel").write_text("sibling", encoding="utf-8")
+        removed_artefacts: list[Path] = []
+
+        def _external_response(invocation: Invocation) -> tuple[str, str, int]:
+            """Return the controlled external-command response for this case."""
+            if invocation.args[0] == workflow.failure_subcommand:
+                if case.remove_artefact:
+                    artefact_path.unlink()
+                    removed_artefacts.append(artefact_path)
+                return "", "", case.expected_status
+            return "", "", 0
+
+        cmd_mox.mock("mktemp").with_args("-d").returns(stdout=f"{temporary_directory}\n")
+        external_command = cmd_mox.mock(workflow.command_name).runs(_external_response)
+        external_command.times(workflow.command_calls)
+        cmd_mox.replay()
+
+        result = subprocess.run(
+            [_find_posix_shell(), "-ec", _extract_documented_workflow(workflow)],
+            capture_output=True,
+            check=False,
+            cwd=tmp_path,
+            stdin=subprocess.DEVNULL,
+            text=True,
+        )
+
+>       cmd_mox.verify()
+
+tests/test_documented_workflows.py:170:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+.venv/lib/python3.15t/site-packages/cmd_mox/controller.py:402: in verify
+    self._run_verifiers()
+.venv/lib/python3.15t/site-packages/cmd_mox/controller.py:768: in _run_verifiers
+    UnexpectedCommandVerifier().verify(
+.venv/lib/python3.15t/site-packages/cmd_mox/verifiers.py:89: in verify
+    self._process_single_invocation(inv, dbl, doubles, mock_counts)
+.venv/lib/python3.15t/site-packages/cmd_mox/verifiers.py:106: in _process_single_invocation
+    self._validate_expectation_match(inv, dbl, mock_counts)
+.venv/lib/python3.15t/site-packages/cmd_mox/verifiers.py:121: in _validate_expectation_match
+    self._check_mock_call_count(dbl, exp, inv, mock_counts)
+.venv/lib/python3.15t/site-packages/cmd_mox/verifiers.py:136: in _check_mock_call_count
+    self._raise_mock_overflow_error(exp, inv, observed)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+exp = Expectation(name='git', args=None, match_args=None, stdin=None, env={}, count=4, ordered=False)
+inv = Invocation({'command': 'git', 'args': ['commit', '-F', '/tmp/pytest-of-leynos/pytest-264291/test_documented_workflow_c...ef-8beb-4e5c-bad2-60cc3ccf757e/.venv/bin:/usr/local/bin:/usr/bin:/bin', '_': '/tmp/cmdmox-main-2072165-u3o2e4gm/git'}})
+observed = 5
+
+    @staticmethod
+    def _raise_mock_overflow_error(
+        exp: Expectation,
+        inv: Invocation,
+        observed: int,
+    ) -> None:
+        """Raise for a mock invoked more times than its expected count."""
+        msg = _format_sections(
+            "Unexpected additional invocation.",
+            [
+                (
+                    "Expected",
+                    _describe_expectation(
+                        exp, include_count=True, actual_calls=[inv.args]
+                    ),
+                ),
+                ("Observed calls", str(observed)),
+                ("Last call", _describe_actual_call(exp, inv)),
+            ],
+        )
+>       raise UnexpectedCommandError(msg)
+E       cmd_mox.errors.UnexpectedCommandError: Unexpected additional invocation.
+E
+E       Expected:
+E         git()
+E         expected calls=4
+E
+E       Observed calls:
+E         5
+E
+E       Last call:
+E         git('commit', '-F', '/tmp/pytest-of-leynos/pytest-264291/test_documented_workflow_clean0/temporary/COMMIT_MSG.md')
+
+.venv/lib/python3.15t/site-packages/cmd_mox/verifiers.py:193: UnexpectedCommandError
+=========================== short test summary info ============================
+FAILED tests/test_documented_workflows.py::test_documented_workflow_cleans_temporary_files[success-commit]
+1 failed in 1.61s

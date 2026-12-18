@@ -125,6 +125,7 @@ def _run_cleanup(
         check=False,
         cwd=invocation_directory,
         env=environment,
+        stdin=subprocess.DEVNULL,
         text=True,
     )
 

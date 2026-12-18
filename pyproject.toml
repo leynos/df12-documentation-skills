@@ -7,7 +7,7 @@ dependencies = []
 
 [dependency-groups]
 dev = [
-    "cmd-mox",
+    "cmd-mox==0.3.0b1",
     "hypothesis>=6",
     "interrogate",
     "pytest",
@@ -80,7 +80,7 @@ max-bool-expr = 2
 max-locals = 10
 
 [tool.pytest.ini_options]
-markers = ["cmd_mox(auto_lifecycle: bool = True): control cmd-mox lifecycle"]
+markers = ["cmd_mox(auto_lifecycle: bool = True, fail_fast: bool = False): control cmd-mox lifecycle"]
 testpaths = ["tests"]
 timeout = 30
 

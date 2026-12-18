@@ -175,6 +175,14 @@ the targets in detail.
 
 ______________________________________________________________________
 
+## Supported platform
+
+Linux is the supported platform for the documented workflows, tests and
+maintenance gates. macOS and Windows are not supported; see the
+[Developers' Guide](docs/developers-guide.md#supported-platform).
+
+______________________________________________________________________
+
 ## Licence
 
 ISC Licence — see [LICENSE](LICENSE) for details.

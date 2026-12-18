@@ -141,8 +141,12 @@ skill-creator-validate: prepare
 		$(UV_GATE) run --group dev -- python "$(QUICK_VALIDATE)" "$$skill"; \
 	done
 
+# CmdMox 0.3.0b1's shim imports uuid before its sys.path bootstrap, so on
+# Python 3.12 a symlinked shim can resolve cmd_mox/platform.py as stdlib
+# platform (upstream #425). PYTHONSAFEPATH keeps the script directory off
+# sys.path without patching or wrapping CmdMox.
 test: typecheck prepare
-	$(UV_GATE) run --group dev -- pytest -v $(PYTHON_TESTS)
+	PYTHONSAFEPATH=1 $(UV_GATE) run --group dev -- pytest -v $(PYTHON_TESTS)
 
 fmt: ## Format Markdown sources
 	$(MDTABLEFIX) --in-place $(MDTABLEFIX_SELECT) $(MDTABLEFIX_RULES)

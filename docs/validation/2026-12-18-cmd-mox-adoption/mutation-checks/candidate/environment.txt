@@ -1,0 +1,4 @@
+worktree=/home/leynos/.lody/repos/github---leynos---df12-documentation-skills/worktrees/f7193cef-8beb-4e5c-bad2-60cc3ccf757e
+head=e3111a2451db360b0abf6e5404ec5170a55be718
+python=3.15.2
+cmd_mox=0.3.0b1

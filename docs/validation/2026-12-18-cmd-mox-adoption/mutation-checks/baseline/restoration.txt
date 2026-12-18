@@ -1,0 +1,7 @@
+worktree=/home/leynos/git/issue26-baseline-worktree
+command=git -C /home/leynos/git/issue26-baseline-worktree status --short --untracked-files=no
+status_output=(empty)
+command=git -C /home/leynos/git/issue26-baseline-worktree diff --exit-code -- skills/commit-message/SKILL.md skills/pr-creation/SKILL.md
+exit_status=0
+command=git -C /home/leynos/git/issue26-baseline-worktree rev-parse HEAD
+2aa55237cdb7c81b1056a15dffff36260d9a28bd
