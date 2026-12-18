@@ -191,6 +191,12 @@ the first time. This pass catches:
 - Lingering fluff that survived earlier passes
 - Tone inconsistencies
 
+Apply the general anti-cosplay rule to the obligations the document creates. If
+removing a proposed gate changes no decision, assurance, or required outcome,
+remove it. Preserve sourced obligations and flag disputed ones. Check that
+external research informs the problem, a choice, or a learning opportunity even
+when the project has no commercial aim.
+
 ## The one-third rule
 
 A useful heuristic: if the editing pass does not remove at least a third of the
