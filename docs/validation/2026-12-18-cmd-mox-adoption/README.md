@@ -43,6 +43,13 @@ produced, without discarding outliers.
 The raw files use JSON and JSON Lines. Field names are self-describing and
 versions are labelled `0.2` and `0.3` for baseline and candidate. Timings in
 JSON Lines are in seconds for pytest runs and milliseconds for microbenchmark
-samples where the field name says `_ms`. `SHA256SUMS` records the digest of
-every file, with the README digest first and the remaining paths in `LC_ALL=C`
-order.
+samples where the field name says `_ms`.
+
+The `maxrss_kib` values in `full-suite.jsonl` and `target-modules.jsonl` came
+from `resource.getrusage(RUSAGE_CHILDREN).ru_maxrss`. That is a cumulative
+high-water mark across all child processes in the benchmark process, not
+per-run peak memory; it never decreases within a process and depends on sample
+order. Do not compare those values as per-version memory.
+
+`SHA256SUMS` records the digest of every file, with the README digest first and
+the remaining paths in `LC_ALL=C` order.

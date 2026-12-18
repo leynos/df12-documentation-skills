@@ -431,7 +431,9 @@ controller now imports the diagnostic formatting chain on the shim startup
 path. Module-level `import uuid` in `cmd_mox/shim.py` also runs before
 bootstrap in 0.3.0b1, unlike 0.2.0's function-local import.
 
-*Table 3: Pytest workloads (interleaved).*
+*Table 3: Pytest workloads (interleaved). The `Max RSS` column reports the
+cumulative child high-water mark from `RUSAGE_CHILDREN`, not per-run memory; it
+is not comparable across rows.*
 
 | Workload       | Version | Runs                         | Median   | Min–max         | Failures | Max RSS    |
 | -------------- | ------- | ---------------------------- | -------- | --------------- | -------- | ---------- |
@@ -459,9 +461,12 @@ not used for the comparison because the host load changed between and during
 runs.
 
 Peak RSS values came from `resource.getrusage(RUSAGE_CHILDREN).ru_maxrss`,
-which is the maximum observed across child processes and is cumulative within
-the benchmark process; they are upper bounds rather than per-run memory
-profiles. No memory regression is suggested by the recorded values.
+which is the maximum observed across all child processes over the lifetime of
+the benchmark process, not the peak of an individual run. Because that value
+never decreases within the process, it is a cumulative upper bound that depends
+on sample order. The recorded values therefore do not support a per-version
+memory comparison or any memory-regression conclusion; a per-run peak-memory
+measurement was not collected.
 
 ### Regression investigation
 
