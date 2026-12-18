@@ -66,7 +66,8 @@ findings are in the
   or the documented `cmd_mox.pytest_plugin` entry point. Do not import private
   modules such as `cmd_mox.controller` or `cmd_mox.ipc.server`.
 - Pass `stdin=subprocess.DEVNULL` to `subprocess.run` calls that run a shell
-  under CmdMox, so an inherited open input stream cannot stall a 0.3.0b1 shim.
+  under CmdMox and do not pass `input=...`, so an inherited open input stream
+  cannot stall a 0.3.0b1 shim.
 - Keep the deliberately real-process tests for shell syntax, filesystem
   cleanup, Makefile targets, `git ls-files`, validator scripts and
   `scripts/uv_gate.py`. Do not replace them with mocks without recording a new

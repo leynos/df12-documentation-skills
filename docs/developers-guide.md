@@ -263,10 +263,10 @@ classification and verification evidence. The
 [adoption postmortem](postmortems/cmd-mox-v0-3-0-beta1-adoption.md) records
 performance measurements and upstream findings.
 
-When copying examples from the vendored guides, close standard input
-(`stdin=subprocess.DEVNULL`) for subprocess calls that launch a shim; CmdMox
-0.3 bounds shim stdin capture, so an inherited open input stream otherwise
-fails after the stdin timeout (upstream #539). On Python 3.12, set
+When copying examples from the vendored guides, close standard input for shim
+subprocess calls that do not pass `input=...` (`stdin=subprocess.DEVNULL`);
+CmdMox 0.3 bounds shim stdin capture, so an inherited open input stream
+otherwise fails after the stdin timeout (upstream #539). On Python 3.12, set
 `PYTHONSAFEPATH=1` (as the `make test` recipe does) so a symlinked shim does
 not resolve `cmd_mox/platform.py` instead of the standard library (upstream
 issue #425).
@@ -281,10 +281,10 @@ Use these conventions when adding or changing CmdMox tests:
 - Use the `cmd_mox` fixture with `@pytest.mark.cmd_mox(auto_lifecycle=False)`
   when the test needs explicit `replay()` and `verify()` calls around
   intermediate assertions, as the existing workflow and cleanup tests do.
-- Pass `stdin=subprocess.DEVNULL` to shell-running `subprocess.run` calls.
-  CmdMox 0.3 bounds shim stdin capture, so an inherited open input stream
-  otherwise delays a command and fails after the stdin timeout rather than
-  silently hanging.
+- Pass `stdin=subprocess.DEVNULL` to shell-running `subprocess.run` calls that
+  do not pass `input=...`. CmdMox 0.3 bounds shim stdin capture, so an
+  inherited open input stream otherwise delays a command and fails after the
+  stdin timeout rather than silently hanging.
 - Keep deliberately real-process tests for shell syntax, OS filesystem
   cleanup, Makefile wiring, `git ls-files`, validator scripts and
   `scripts/uv_gate.py`. Their justifications are recorded in the

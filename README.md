@@ -138,8 +138,7 @@ ______________________________________________________________________
 - [Users' Guide](docs/users-guide.md) — how documentation practitioners combine
   the workflow skills.
 - [Developers' Guide](docs/developers-guide.md) — validation gates and
-  repository maintenance expectations, including the CmdMox test-double
-  conventions and links to its vendored guides, adoption record and postmortem.
+  repository maintenance expectations.
 
 ______________________________________________________________________
 

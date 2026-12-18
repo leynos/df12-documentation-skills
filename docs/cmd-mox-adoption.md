@@ -15,12 +15,12 @@ of the library and the adoption process is in the
 The upstream guides are generated imports. They must not be edited by hand;
 repository-specific guidance belongs in this document or in the
 [developers' guide](developers-guide.md). When copying examples from the
-vendored guides, close standard input (`stdin=subprocess.DEVNULL`) for
-subprocess calls that launch a shim; CmdMox 0.3 bounds shim stdin capture, so
-an inherited open input stream otherwise fails after the stdin timeout
-(upstream #539). On Python 3.12, set `PYTHONSAFEPATH=1` (as `make test` does)
-so a symlinked shim does not resolve `cmd_mox/platform.py` instead of the
-standard library (upstream #425).
+vendored guides, close standard input for subprocess calls that launch a shim
+and do not pass `input=...` (`stdin=subprocess.DEVNULL`); CmdMox 0.3 bounds
+shim stdin capture, so an inherited open input stream otherwise fails after the
+stdin timeout (upstream #539). On Python 3.12, set `PYTHONSAFEPATH=1` (as
+`make test` does) so a symlinked shim does not resolve `cmd_mox/platform.py`
+instead of the standard library (upstream #425).
 
 ## Pinned release and provenance
 
@@ -388,9 +388,8 @@ comparison. The startup-regression investigation was raised upstream as
   contradictions and their clarifying pull request. Neither affects this
   repository because it does not use record/replay.
 - [#539](https://github.com/leynos/cmd-mox/issues/539) (new): runnable guide
-  examples do not close standard input; repository-owned guidance beside the
-  guide links tells readers to pass `stdin=subprocess.DEVNULL` in copied
-  examples.
+  examples do not close standard input; repository-owned guidance tells readers
+  to close standard input for shim calls that do not pass `input=...`.
 
 Known limitations of this adoption:
 

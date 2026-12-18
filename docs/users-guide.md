@@ -350,22 +350,6 @@ For the contract-aligned guidance in the terms-of-reference and
 technical-design skills, see the
 [v0.2.0 migration guide](v0-2-0-migration-guide.md).
 
-For the test dependency CmdMox, see the vendored
-[CmdMox user's guide](cmd-mox-users-guide.md), the
-[CmdMox v0.3.0 migration guide](cmd-mox-v0-3-0-migration-guide.md), the
-repository-owned [CmdMox adoption record](cmd-mox-adoption.md), and the
-[adoption postmortem](postmortems/cmd-mox-v0-3-0-beta1-adoption.md).
-
-The vendored CmdMox guides are upstream imports and are not edited here. When
-copying their subprocess examples, close standard input
-(`stdin=subprocess.DEVNULL`); on Python 3.12, set `PYTHONSAFEPATH=1` (as
-`make test` does) to avoid the shim import-shadowing issue tracked upstream as
-[#425](https://github.com/leynos/cmd-mox/issues/425). The copied-example stdin
-guidance is tracked upstream as
-[#539](https://github.com/leynos/cmd-mox/issues/539). See
-[CmdMox test doubles](developers-guide.md#cmdmox-test-doubles) for repository
-guidance.
-
 ## Validation evidence
 
 Record validation commands in the pull request description after the review
