@@ -263,6 +263,14 @@ classification and verification evidence. The
 [adoption postmortem](postmortems/cmd-mox-v0-3-0-beta1-adoption.md) records
 performance measurements and upstream findings.
 
+When copying examples from the vendored guides, close standard input
+(`stdin=subprocess.DEVNULL`) for subprocess calls that launch a shim; CmdMox
+0.3 bounds shim stdin capture, so an inherited open input stream otherwise
+fails after the stdin timeout (upstream #539). On Python 3.12, set
+`PYTHONSAFEPATH=1` (as the `make test` recipe does) so a symlinked shim does
+not resolve `cmd_mox/platform.py` instead of the standard library (upstream
+issue #425).
+
 Use these conventions when adding or changing CmdMox tests:
 
 - Import public names from `cmd_mox`, for example
@@ -288,11 +296,11 @@ Use these conventions when adding or changing CmdMox tests:
 
 Known upstream limitations during this adoption are the shim startup regression
 (#538), the Python 3.12 bootstrap failure (#425), the missing `python3` on
-`PATH` documentation (#535), and users' guide contradictions already tracked in
-issues #536 and #537. The repository pins the published wheel and does not
-patch, wrap or reimplement CmdMox; the `test` recipe's `PYTHONSAFEPATH=1`
-setting is an interpreter option that keeps the supported gate working on
-Python 3.12 while #425 remains open.
+`PATH` documentation (#535), users' guide contradictions tracked in issues #536
+and #537, and runnable guide examples that do not close standard input (#539).
+The repository pins the published wheel and does not patch, wrap or reimplement
+CmdMox; the `test` recipe's `PYTHONSAFEPATH=1` setting is an interpreter option
+that keeps the supported gate working on Python 3.12 while #425 remains open.
 
 To refresh the guides, resolve the new release tag to its commit, check out
 that commit, and run `agent-helper-scripts/scripts/vendor_tagged_guides_cli.py`

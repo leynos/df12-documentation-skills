@@ -134,6 +134,14 @@ collection and analysis.
 - **Shim startup cost was not discussed.** Neither guide mentions performance
   characteristics of shim startup, so the regression between 0.2.0 and 0.3.0b1
   was not discoverable from documentation and required profiling.
+- **Runnable examples do not close standard input.** Both guides show
+  `subprocess.run(...)` examples that launch a shim without `stdin=DEVNULL` or
+  `input=...`. CmdMox 0.3 bounds shim stdin capture, so a copied example
+  inherits an open input stream and fails after the stdin timeout unless the
+  reader also applies the troubleshooting advice. The user's guide's claim that
+  every Python example can be copied as it stands is therefore unsafe for
+  subprocess examples. This is upstream issue
+  [#539](https://github.com/leynos/cmd-mox/issues/539).
 
 ### Documentation changes that would reduce friction
 
@@ -151,6 +159,9 @@ collection and analysis.
    with the next release.
 5. Add a short "performance and startup" note describing the shim process
    cost and how import-time changes affect per-invocation latency.
+6. Pass `stdin=subprocess.DEVNULL` or `input=...` in every runnable subprocess
+   example that launches a shim, or state beside each example that input must
+   be closed (tracked in #539).
 
 ## API flexibility
 
@@ -543,6 +554,7 @@ handling:
 | Documentation: shim requires working `python3` on caller's `PATH` | Users' guide's absolute-path recipe and troubleshooting section; downstream direct invocation resolved `/usr/bin/python3` 3.12.15 and failed 9 of 27 tests.                                                                                                                                                                                                                                                               | Caller that builds a child `PATH` containing shims but not a usable interpreter; see #535 and the downstream comment. Impact: opaque failure before any CmdMox diagnostic.                                                                                   | Medium (P2). Document the shebang, the `PATH` requirement and how to point at `sys.executable` when controlling `PATH`; add a troubleshooting entry for import tracebacks before IPC.                                                              | [#535](https://github.com/leynos/cmd-mox/issues/535)                                                                                                                         |
 | Users' guide contradictions and example wording                   | Three passages contradict other sections; record/replay fallback wording, "every example" claim, second-person heading. Affects `docs/users-guide.md`; downstream users relying on record/replay could be misled.                                                                                                                                                                                                         | Read the guide at `v0.3.0-beta1` against itself; see #536. Impact: documentation confusion rather than a runtime defect.                                                                                                                                     | Low/Medium (P3) documentation. Apply the clarifications in #537 or equivalent and check cross-references.                                                                                                                                          | [#536](https://github.com/leynos/cmd-mox/issues/536), [#537](https://github.com/leynos/cmd-mox/pull/537)                                                                     |
 | Public import examples use `cmd_mox.ipc`                          | Users' guide uses `from cmd_mox.ipc import Invocation` in multiple examples while `Invocation` is in `cmd_mox.__all__`; downstream policy requested top-level imports.                                                                                                                                                                                                                                                    | Compare examples in `docs/users-guide.md` with `cmd_mox/__init__.py`. Impact: adopters following a strict public-package rule must discover the top-level export themselves.                                                                                 | Low (P3) documentation. Prefer `from cmd_mox import Invocation` in examples and note the `cmd_mox.ipc` compatibility path once.                                                                                                                    | Related to [#536](https://github.com/leynos/cmd-mox/issues/536), [#537](https://github.com/leynos/cmd-mox/pull/537) and [#415](https://github.com/leynos/cmd-mox/issues/415) |
+| Runnable guide examples leave stdin open                          | `docs/users-guide.md` and `docs/v0-3-0-migration-guide.md` contain `subprocess.run(...)` shim examples without `stdin=DEVNULL` or `input=...`.                                                                                                                                                                                                                                                                            | Copy the "Write a first test" example into a test run with an open input pipe. Impact: copied example fails after the 0.3 stdin timeout instead of working as documented.                                                                                    | Low/Medium (P3) documentation. Pass `stdin=subprocess.DEVNULL` or `input=...` in runnable shim examples and add a note near the first test.                                                                                                        | [#539](https://github.com/leynos/cmd-mox/issues/539)                                                                                                                         |
 
 Additional notes:
 
@@ -590,3 +602,4 @@ Additional notes:
 - [CmdMox #536: users' guide contradictions](https://github.com/leynos/cmd-mox/issues/536)
 - [CmdMox #537: clarify replay and tested examples](https://github.com/leynos/cmd-mox/pull/537)
 - [CmdMox #538: shim startup regression](https://github.com/leynos/cmd-mox/issues/538)
+- [CmdMox #539: runnable guide examples close stdin](https://github.com/leynos/cmd-mox/issues/539)

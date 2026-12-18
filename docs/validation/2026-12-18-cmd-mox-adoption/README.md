@@ -29,6 +29,8 @@ produced, without discarding outliers.
 
 ## Contents
 
+*Table 1: Validation evidence files and their recorded workloads.*
+
 | File                       | Workload and fields                                                                                                                                                                                                                                                          |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `full-suite.jsonl`         | `pytest -v tests`, 323 tests, two alternating rounds. Each record has `wall_s`, `returncode`, `maxrss_kib`, a short output `tail`, `label` and `round`; summaries have `runs_s`, `median_s`, `min_s`, `max_s`, `failures` and `maxrss_kib`.                                  |
