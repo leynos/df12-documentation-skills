@@ -75,7 +75,8 @@ conversation drifts.
 
 ### Background and motivation
 
-- "What prompted this project? What would you like to learn or accomplish?"
+- "What prompted this project? What would the investigator like to learn or
+  accomplish?"
 - "Has anything changed that makes the work timely?"
 - "If this project did not exist, what would the user do instead?"
 - "Who, specifically, asked for this — or noticed the gap?"
@@ -101,10 +102,10 @@ no, ask the user to define it, and flag it for promotion to `context.md`.
 
 Use the intake research to ask about unresolved points. For example:
 
-- "What do you do today, and what works well enough to keep?"
-- "Which earlier attempt or adjacent field has something to teach us?"
-- "If an existing library solves the job, what would you still like to learn
-  by building another one?"
+- "How is the job handled today, and what works well enough to keep?"
+- "Which earlier attempt or adjacent field has a lesson to offer?"
+- "If an existing library solves the job, what learning goal remains for a new
+  implementation?"
 - "Where users choose between competing offerings, what affects that choice?"
 
 Probe claims of uniqueness by asking what the search covered. Record gaps
@@ -179,7 +180,7 @@ lists comparable.
 - "Is that signal measurable, and if so, how?"
 - "What is the threshold above which you would call this a success?"
 - "What signal tells you the product is operationally sustainable?"
-- "What result would make this worthwhile for you?"
+- "What result would make the work worthwhile?"
 
 Warning sign: "users will be happy" or "we will know it when we see it." Push
 for a measurable signal, or record that the criterion is currently unmeasurable

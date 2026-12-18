@@ -74,10 +74,21 @@ build a provisional sketch with `[KNOWN]`, `[ASSUMED]` and `[OPEN]` claims,
 resolve the gaps one question at a time, and only then consolidate the draft.
 
 Terms of reference belong to the problem space, not the solution space. They
-capture domain context, market context, users and stakeholders, job-to-be-done,
-goals, non-goals, success criteria, hard constraints, assumptions, dependencies
-and open questions. Architecture, implementation sequence and technology
-choices should move to downstream design or roadmap documents.
+capture domain context, existing solutions and prior art, users and
+stakeholders, job-to-be-done, goals, non-goals, success criteria, hard
+constraints, assumptions, dependencies and open questions. Architecture,
+implementation sequence and technology choices should move to downstream design
+or roadmap documents.
+
+Prior-art research covers current practice, adjacent solutions, research,
+standards, and earlier attempts, regardless of commercial intent. Background
+records what prompted the work, including learning or non-commercial goals.
+Success criteria may cover user-facing, operational, or learning outcomes;
+commercial measures apply only when the project pursues them. Stakeholder
+mapping uses a table only where it clarifies distinct concerns or decision
+rights. Every proposed obligation names the decision, failure, property, or
+external requirement it serves, and the least burdensome effective mechanism is
+preferred.
 
 The skill hands downstream a traceable contract rather than a summary. Material
 goals, constraints, success criteria, assumptions, and open questions carry
@@ -110,6 +121,22 @@ invented. Its verification plan names the invariants, methods, and external
 assumptions that discharge each obligation, and argues that those obligations
 are non-vacuous: a check that cannot fail demonstrates nothing about the
 property it claims.
+
+During research the skill examines existing solutions and prior art alongside
+standards and literature, recording which mechanisms transfer, where
+assumptions differ, and what needs testing. Those findings feed design choices
+and risks rather than forming a separate survey.
+
+The skill applies a general anti-cosplay rule. Every proposed obligation must
+name the decision it informs, failure it prevents or detects, property it
+establishes, or external requirement it satisfies. It selects the least
+burdensome effective mechanism for the project's participants and practices,
+omits ceremony that serves none, and preserves explicit requirements and
+engineering rigour. The
+[architecture contract](../skills/tech-design-doc/references/architecture-contract.md)
+challenges proposed controls by distinguishing evidence of behaviour from
+proxies: exercise the invariant an ADR describes rather than digesting the ADR,
+or test a consumer boundary rather than counting adopters.
 
 The skill's contract with `execplans` divides responsibility: the design owns
 intent and verification obligations, and the plan owns execution. A deviation
@@ -348,7 +375,9 @@ ______________________________________________________________________
 Each release that changes observable behaviour carries its own migration guide.
 For the contract-aligned guidance in the terms-of-reference and
 technical-design skills, see the
-[v0.2.0 migration guide](v0-2-0-migration-guide.md).
+[v0.2.0 migration guide](v0-2-0-migration-guide.md). For the proportionate
+obligations and broader prior-art research in the same skills, see the
+[v0.3.0 migration guide](v0-3-0-migration-guide.md).
 
 ## Validation evidence
 

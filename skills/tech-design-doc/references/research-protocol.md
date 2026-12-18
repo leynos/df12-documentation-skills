@@ -6,8 +6,8 @@ before Phase 1 (Research).
 ## Purpose of research in a design document
 
 Research serves the design, not the other way around. Every piece of research
-must connect to a design decision. If a finding does not inform a choice, it
-does not belong in the document.
+must inform a design choice, expose a risk, or motivate an experiment. If a
+finding does none of these, it does not belong in the document.
 
 Research answers three questions:
 

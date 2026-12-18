@@ -520,10 +520,12 @@ insufficiently interrogated. Most v0.1 documents will have several.
   Acknowledge each item, capture it as a candidate for the tech design
   document, and return to problem-space questions.
 
-- **No prior art exists.** A genuinely greenfield project with no
-  existing artefacts is rare. When it does happen, the entire document is built
-  from elicitation; the workflow is the same, but Phase 0 produces an empty
-  catalogue. Phase 1's provisional sketch then consists entirely of `[OPEN]`
+- **No prior art exists.** A genuinely greenfield project with no internal
+  artefacts is rare. When it does happen, the document is built largely from
+  elicitation, but Phase 0 still records any relevant external sources. Treat
+  the prior-art catalogue as empty only when the search finds no relevant
+  sources; missing internal artefacts do not imply that none exist. With an
+  empty catalogue, Phase 1's provisional sketch consists entirely of `[OPEN]`
   items.
 
 - **The project is downstream of a decision already made.** Sometimes

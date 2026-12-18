@@ -117,9 +117,9 @@ ______________________________________________________________________
   and
   [`research-protocol.md`](skills/tech-design-doc/references/research-protocol.md).
 - [`terms-of-reference-doc`](skills/terms-of-reference-doc/SKILL.md) produces
-  upstream problem-space documents that establish domain, market, users,
-  job-to-be-done, scope, constraints and open questions before solution work
-  begins.
+  upstream problem-space documents that establish domain, existing solutions
+  and prior art, users, job-to-be-done, scope, constraints and open questions
+  before solution work begins.
 - [`tutorial-howto-doc`](skills/tutorial-howto-doc/SKILL.md) writes the two
   practical, action-oriented documentation modes — learning-oriented tutorials
   and task-oriented how-to guides — classifying the reader's need first, then
