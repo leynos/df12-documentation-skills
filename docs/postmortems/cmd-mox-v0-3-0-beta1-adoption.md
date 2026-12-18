@@ -8,7 +8,7 @@ The adoption was tracked in
 [issue #26](https://github.com/leynos/df12-documentation-skills/issues/26).
 Release verification, the migration-section mapping and the real-process
 inventory are in the [CmdMox adoption record](../cmd-mox-adoption.md). Raw
-benchmark data is published under
+benchmark data and failure-detection mutation evidence are published under
 [`docs/validation/2026-12-18-cmd-mox-adoption/`](../validation/2026-12-18-cmd-mox-adoption/README.md).
 
 ## Executive summary
@@ -17,7 +17,8 @@ benchmark data is published under
   sdist were verified against the annotated tag and Sigstore attestation;
   `make check-fmt`, `make lint`, `make typecheck` and `make test` all passed
   with 323 tests, and five representative mutations still produce the expected
-  CmdMox verification failures.
+  CmdMox verification failures on both 0.2.0 and 0.3.0b1, with commands, exit
+  statuses and output recorded in the validation evidence.
 - **Shim startup regressed by roughly 55–75 ms per invocation.** Interleaved
   measurements show successful shim calls rising from 90.11 ms to 144.95 ms and
   error-path calls from 88.17 ms to 144.68 ms, while controller lifecycle
@@ -315,6 +316,20 @@ Summary of the tracked diff, excluding generated documentation:
   and after; `cmd-mox` moved from 0.2.0 to 0.3.0b1, and no dependency was
   introduced or eliminated.
 
+### Failure-detection evidence
+
+The five representative mutation checks were reproduced on baseline 0.2.0 and
+candidate 0.3.0b1 with exact commands, exit statuses, raw pytest output and
+restoration checks published under
+[`docs/validation/2026-12-18-cmd-mox-adoption/`](../validation/2026-12-18-cmd-mox-adoption/README.md#failure-detection-mutation-checks).
+Every run exited 1 with the expected CmdMox verification error. The baseline
+missing-preflight module run emitted four `IPC received malformed JSON`
+tracebacks in 26,785 bytes of raw output, and each other baseline run emitted
+one; the candidate runs emitted none. Temporary edits to
+`skills/commit-message/SKILL.md` and `skills/pr-creation/SKILL.md` were
+reverted with `git checkout --`, and both worktrees reported no tracked changes
+in `restoration.txt`.
+
 ### Migration effort and difficulties
 
 The implementation itself was a small edit. Most effort went into verifying the
@@ -347,9 +362,11 @@ release and producing trustworthy evidence:
   `test` recipe sets `PYTHONSAFEPATH=1` so the supported `make test` gate
   passes on Python 3.12.13; direct `.venv/bin/pytest` on Python 3.12 requires
   `PYTHONSAFEPATH=1` and `.venv/bin` first on `PATH`.
-- Cross-platform behaviour (macOS, Windows) and parallel test execution with
-  `pytest-xdist` were not measured; the repository does not depend on
-  `pytest-xdist`.
+- Linux is the only supported platform for the documented workflows, tests and
+  maintenance gates; macOS and Windows are explicitly unsupported (see the
+  [developers' guide](../developers-guide.md#supported-platform)). Parallel
+  test execution with `pytest-xdist` was not measured; the repository does not
+  depend on `pytest-xdist`.
 - The vendored guides are pinned to `v0.3.0-beta1`. They will drift from
   upstream and must be refreshed with the vendoring tool; hand edits are
   prohibited.
@@ -524,15 +541,18 @@ handling:
   Python build and the same dependency versions otherwise; only CmdMox changed.
   Bytecode caches were not deliberately pre-warmed in either.
 - **Linux only.** All measurements were on Linux with Unix-domain sockets and
-  Python 3.15.2 free-threaded. macOS, Windows named pipes, Python 3.12 runtime
-  behaviour and other Python versions were not benchmarked.
+  Python 3.15.2 free-threaded. Linux is the only supported platform for this
+  repository's documented workflows, tests and maintenance gates; macOS and
+  Windows are explicitly unsupported, so their runtime behaviour and named
+  pipes were not benchmarked. Python 3.12 runtime behaviour and other Python
+  versions were not benchmarked.
 - **Serial execution.** `pytest-xdist` is not a dependency and was not
   installed or measured. Worker-scoped shims and parallel flake rate remain
   unverified.
 - **Flake rate.** No test failures were observed in the recorded Linux runs:
   all 323 full-suite tests and all 27 target tests passed on every recorded
-  repetition. macOS and Windows flake rate was not measured, so it is not
-  claimed as zero.
+  repetition. macOS and Windows are unsupported platforms whose flake rate was
+  not measured, so it is not claimed as zero.
 - **Benchmark fidelity.** The microbenchmark measures a stub response and an
   error-path mock response, not every real-world handler shape. It does not
   measure large stdin payloads, passthrough commands, or long-lived concurrent
@@ -595,7 +615,7 @@ Additional notes:
 - [CmdMox adoption record](../cmd-mox-adoption.md)
 - [CmdMox user's guide (vendored)](../cmd-mox-users-guide.md)
 - [CmdMox v0.3.0 migration guide (vendored)](../cmd-mox-v0-3-0-migration-guide.md)
-- [Raw performance evidence](../validation/2026-12-18-cmd-mox-adoption/README.md)
+- [Raw performance and mutation evidence](../validation/2026-12-18-cmd-mox-adoption/README.md)
 - [CmdMox release v0.3.0-beta1](https://github.com/leynos/cmd-mox/releases/tag/v0.3.0-beta1)
 - [CmdMox #425: platform module shadows stdlib](https://github.com/leynos/cmd-mox/issues/425)
 - [CmdMox #535: document python3 on PATH](https://github.com/leynos/cmd-mox/issues/535)

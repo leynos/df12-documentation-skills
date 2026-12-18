@@ -1,0 +1,4 @@
+worktree=/home/leynos/git/issue26-baseline-worktree
+head=2aa55237cdb7c81b1056a15dffff36260d9a28bd
+python=3.15.2
+cmd_mox=0.2.0

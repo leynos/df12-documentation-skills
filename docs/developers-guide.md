@@ -6,6 +6,17 @@ This guide covers repository-local validation and file hygiene. The
 [Users' Guide](users-guide.md) remains the workflow guide for applying the
 skills in downstream projects.
 
+## Supported platform
+
+Linux is the only supported platform for the documented workflows, test suite
+and maintenance gates in this repository. macOS and Windows are not supported;
+this is an explicit repository support decision, not an inference from the
+Continuous Integration runner configuration. The documented shell workflows and
+the two CmdMox test modules require a POSIX `sh` and use POSIX `mktemp`,
+`unlink` and `rmdir`; the maintenance gates also rely on GNU `make` and
+`/usr/bin/git`. Supporting another platform requires an explicit change to this
+policy and recorded verification on that platform.
+
 ______________________________________________________________________
 
 ## Validation gates

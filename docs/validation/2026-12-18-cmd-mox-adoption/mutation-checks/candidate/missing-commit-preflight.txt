@@ -1,0 +1,484 @@
+F.F.F.F.                                                                 [100%]
+=================================== FAILURES ===================================
+_______ test_documented_workflow_cleans_temporary_files[success-commit] ________
+
+tmp_path = PosixPath('/tmp/pytest-of-leynos/pytest-264299/test_documented_workflow_clean0')
+workflow = _DocumentedWorkflow(name='commit', skill_path=PosixPath('skills/commit-message/SKILL.md'), directory_variable='COMMIT_...eanup_commit_message', artefact_name='COMMIT_MSG.md', command_name='git', command_calls=4, failure_subcommand='commit')
+case = _WorkflowCase(name='success', expected_status=0, remove_artefact=False)
+cmd_mox = <cmd_mox.controller.CmdMox object at 0x5fb16f15590>
+
+    @pytest.mark.cmd_mox(auto_lifecycle=False)
+    @pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda workflow: workflow.name)
+    @pytest.mark.parametrize("case", CASES, ids=lambda case: case.name)
+    def test_documented_workflow_cleans_temporary_files(
+        tmp_path: Path,
+        workflow: _DocumentedWorkflow,
+        case: _WorkflowCase,
+        cmd_mox: CmdMox,
+    ) -> None:
+        """Run each complete workflow through explicit and EXIT-trap cleanup paths."""
+        temporary_directory = tmp_path / "temporary"
+        sibling_directory = tmp_path / "sibling"
+        artefact_path = temporary_directory / workflow.artefact_name
+        temporary_directory.mkdir()
+        sibling_directory.mkdir()
+        (tmp_path / "parent.sentinel").write_text("parent", encoding="utf-8")
+        (sibling_directory / "sibling.sentinel").write_text("sibling", encoding="utf-8")
+        removed_artefacts: list[Path] = []
+
+        def _external_response(invocation: Invocation) -> tuple[str, str, int]:
+            """Return the controlled external-command response for this case."""
+            if invocation.args[0] == workflow.failure_subcommand:
+                if case.remove_artefact:
+                    artefact_path.unlink()
+                    removed_artefacts.append(artefact_path)
+                return "", "", case.expected_status
+            return "", "", 0
+
+        cmd_mox.mock("mktemp").with_args("-d").returns(stdout=f"{temporary_directory}\n")
+        external_command = cmd_mox.mock(workflow.command_name).runs(_external_response)
+        external_command.times(workflow.command_calls)
+        cmd_mox.replay()
+
+        result = subprocess.run(
+            [_find_posix_shell(), "-ec", _extract_documented_workflow(workflow)],
+            capture_output=True,
+            check=False,
+            cwd=tmp_path,
+            stdin=subprocess.DEVNULL,
+            text=True,
+        )
+
+>       cmd_mox.verify()
+
+tests/test_documented_workflows.py:170:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+.venv/lib/python3.15t/site-packages/cmd_mox/controller.py:402: in verify
+    self._run_verifiers()
+.venv/lib/python3.15t/site-packages/cmd_mox/controller.py:772: in _run_verifiers
+    CountVerifier().verify(expectations, inv_map)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+expectations = {'mktemp': Expectation(name='mktemp', args=['-d'], match_args=None, stdin=None, env={}, count=1, ordered=False), 'git': Expectation(name='git', args=None, match_args=None, stdin=None, env={}, count=4, ordered=False)}
+invocations = {'mktemp': [Invocation({'command': 'mktemp', 'args': ['-d'], 'stdin': '', 'stdout': '/tmp/pytest-of-leynos/pytest-2642...-8beb-4e5c-bad2-60cc3ccf757e/.venv/bin:/usr/local/bin:/usr/bin:/bin', '_': '/tmp/cmdmox-main-2262134-2ecsqz1_/git'}})]}
+
+    @staticmethod
+    def verify(
+        expectations: cabc.Mapping[str, Expectation],
+        invocations: cabc.Mapping[str, list[Invocation]],
+    ) -> None:
+        """Validate invocation counts against ``expectations``.
+
+        Parameters
+        ----------
+        expectations : collections.abc.Mapping
+            Registered expectations keyed by command name.
+        invocations : collections.abc.Mapping
+            Recorded invocations keyed by command name.
+
+        Raises
+        ------
+        UnfulfilledExpectationError
+            If a command has fewer invocations than expected.
+        UnexpectedCommandError
+            If a command has more invocations than expected.
+        """
+        for name, exp in expectations.items():
+            calls = invocations.get(name, [])
+            focus_env = exp.env.keys()
+            include_stdin = exp.stdin is not None
+            if len(calls) < exp.count:
+>               raise UnfulfilledExpectationError(
+                    _count_diagnostic(
+                        "Unfulfilled expectation.",
+                        exp,
+                        calls,
+                        (
+                            "Recorded invocations",
+                            _describe_invocations(
+                                calls,
+                                focus_env=focus_env,
+                                include_stdin=include_stdin,
+                                safe_args=_masked_call_arguments(calls, [exp]),
+                            ),
+                        ),
+                    )
+                )
+E               cmd_mox.errors.UnfulfilledExpectationError: Unfulfilled expectation.
+E
+E               Expected:
+E                 git()
+E                 expected calls=4
+E
+E               Observed calls:
+E                 3 (expected 4)
+E
+E               Recorded invocations:
+E                 git('diff', '--cached')
+E                 git('diff')
+E                 git('commit', '-F', '/tmp/pytest-of-leynos/pytest-264299/test_documented_workflow_clean0/temporary/COMMIT_MSG.md')
+
+.venv/lib/python3.15t/site-packages/cmd_mox/verifiers.py:588: UnfulfilledExpectationError
+_______ test_documented_workflow_cleans_temporary_files[failure-commit] ________
+
+tmp_path = PosixPath('/tmp/pytest-of-leynos/pytest-264299/test_documented_workflow_clean2')
+workflow = _DocumentedWorkflow(name='commit', skill_path=PosixPath('skills/commit-message/SKILL.md'), directory_variable='COMMIT_...eanup_commit_message', artefact_name='COMMIT_MSG.md', command_name='git', command_calls=4, failure_subcommand='commit')
+case = _WorkflowCase(name='failure', expected_status=1, remove_artefact=False)
+cmd_mox = <cmd_mox.controller.CmdMox object at 0x5fb15fdeed0>
+
+    @pytest.mark.cmd_mox(auto_lifecycle=False)
+    @pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda workflow: workflow.name)
+    @pytest.mark.parametrize("case", CASES, ids=lambda case: case.name)
+    def test_documented_workflow_cleans_temporary_files(
+        tmp_path: Path,
+        workflow: _DocumentedWorkflow,
+        case: _WorkflowCase,
+        cmd_mox: CmdMox,
+    ) -> None:
+        """Run each complete workflow through explicit and EXIT-trap cleanup paths."""
+        temporary_directory = tmp_path / "temporary"
+        sibling_directory = tmp_path / "sibling"
+        artefact_path = temporary_directory / workflow.artefact_name
+        temporary_directory.mkdir()
+        sibling_directory.mkdir()
+        (tmp_path / "parent.sentinel").write_text("parent", encoding="utf-8")
+        (sibling_directory / "sibling.sentinel").write_text("sibling", encoding="utf-8")
+        removed_artefacts: list[Path] = []
+
+        def _external_response(invocation: Invocation) -> tuple[str, str, int]:
+            """Return the controlled external-command response for this case."""
+            if invocation.args[0] == workflow.failure_subcommand:
+                if case.remove_artefact:
+                    artefact_path.unlink()
+                    removed_artefacts.append(artefact_path)
+                return "", "", case.expected_status
+            return "", "", 0
+
+        cmd_mox.mock("mktemp").with_args("-d").returns(stdout=f"{temporary_directory}\n")
+        external_command = cmd_mox.mock(workflow.command_name).runs(_external_response)
+        external_command.times(workflow.command_calls)
+        cmd_mox.replay()
+
+        result = subprocess.run(
+            [_find_posix_shell(), "-ec", _extract_documented_workflow(workflow)],
+            capture_output=True,
+            check=False,
+            cwd=tmp_path,
+            stdin=subprocess.DEVNULL,
+            text=True,
+        )
+
+>       cmd_mox.verify()
+
+tests/test_documented_workflows.py:170:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+.venv/lib/python3.15t/site-packages/cmd_mox/controller.py:402: in verify
+    self._run_verifiers()
+.venv/lib/python3.15t/site-packages/cmd_mox/controller.py:772: in _run_verifiers
+    CountVerifier().verify(expectations, inv_map)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+expectations = {'mktemp': Expectation(name='mktemp', args=['-d'], match_args=None, stdin=None, env={}, count=1, ordered=False), 'git': Expectation(name='git', args=None, match_args=None, stdin=None, env={}, count=4, ordered=False)}
+invocations = {'mktemp': [Invocation({'command': 'mktemp', 'args': ['-d'], 'stdin': '', 'stdout': '/tmp/pytest-of-leynos/pytest-2642...-8beb-4e5c-bad2-60cc3ccf757e/.venv/bin:/usr/local/bin:/usr/bin:/bin', '_': '/tmp/cmdmox-main-2262134-_xhrddo1/git'}})]}
+
+    @staticmethod
+    def verify(
+        expectations: cabc.Mapping[str, Expectation],
+        invocations: cabc.Mapping[str, list[Invocation]],
+    ) -> None:
+        """Validate invocation counts against ``expectations``.
+
+        Parameters
+        ----------
+        expectations : collections.abc.Mapping
+            Registered expectations keyed by command name.
+        invocations : collections.abc.Mapping
+            Recorded invocations keyed by command name.
+
+        Raises
+        ------
+        UnfulfilledExpectationError
+            If a command has fewer invocations than expected.
+        UnexpectedCommandError
+            If a command has more invocations than expected.
+        """
+        for name, exp in expectations.items():
+            calls = invocations.get(name, [])
+            focus_env = exp.env.keys()
+            include_stdin = exp.stdin is not None
+            if len(calls) < exp.count:
+>               raise UnfulfilledExpectationError(
+                    _count_diagnostic(
+                        "Unfulfilled expectation.",
+                        exp,
+                        calls,
+                        (
+                            "Recorded invocations",
+                            _describe_invocations(
+                                calls,
+                                focus_env=focus_env,
+                                include_stdin=include_stdin,
+                                safe_args=_masked_call_arguments(calls, [exp]),
+                            ),
+                        ),
+                    )
+                )
+E               cmd_mox.errors.UnfulfilledExpectationError: Unfulfilled expectation.
+E
+E               Expected:
+E                 git()
+E                 expected calls=4
+E
+E               Observed calls:
+E                 3 (expected 4)
+E
+E               Recorded invocations:
+E                 git('diff', '--cached')
+E                 git('diff')
+E                 git('commit', '-F', '/tmp/pytest-of-leynos/pytest-264299/test_documented_workflow_clean2/temporary/COMMIT_MSG.md')
+
+.venv/lib/python3.15t/site-packages/cmd_mox/verifiers.py:588: UnfulfilledExpectationError
+____ test_documented_workflow_cleans_temporary_files[absent-success-commit] ____
+
+tmp_path = PosixPath('/tmp/pytest-of-leynos/pytest-264299/test_documented_workflow_clean4')
+workflow = _DocumentedWorkflow(name='commit', skill_path=PosixPath('skills/commit-message/SKILL.md'), directory_variable='COMMIT_...eanup_commit_message', artefact_name='COMMIT_MSG.md', command_name='git', command_calls=4, failure_subcommand='commit')
+case = _WorkflowCase(name='absent-success', expected_status=0, remove_artefact=True)
+cmd_mox = <cmd_mox.controller.CmdMox object at 0x5fb17802c50>
+
+    @pytest.mark.cmd_mox(auto_lifecycle=False)
+    @pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda workflow: workflow.name)
+    @pytest.mark.parametrize("case", CASES, ids=lambda case: case.name)
+    def test_documented_workflow_cleans_temporary_files(
+        tmp_path: Path,
+        workflow: _DocumentedWorkflow,
+        case: _WorkflowCase,
+        cmd_mox: CmdMox,
+    ) -> None:
+        """Run each complete workflow through explicit and EXIT-trap cleanup paths."""
+        temporary_directory = tmp_path / "temporary"
+        sibling_directory = tmp_path / "sibling"
+        artefact_path = temporary_directory / workflow.artefact_name
+        temporary_directory.mkdir()
+        sibling_directory.mkdir()
+        (tmp_path / "parent.sentinel").write_text("parent", encoding="utf-8")
+        (sibling_directory / "sibling.sentinel").write_text("sibling", encoding="utf-8")
+        removed_artefacts: list[Path] = []
+
+        def _external_response(invocation: Invocation) -> tuple[str, str, int]:
+            """Return the controlled external-command response for this case."""
+            if invocation.args[0] == workflow.failure_subcommand:
+                if case.remove_artefact:
+                    artefact_path.unlink()
+                    removed_artefacts.append(artefact_path)
+                return "", "", case.expected_status
+            return "", "", 0
+
+        cmd_mox.mock("mktemp").with_args("-d").returns(stdout=f"{temporary_directory}\n")
+        external_command = cmd_mox.mock(workflow.command_name).runs(_external_response)
+        external_command.times(workflow.command_calls)
+        cmd_mox.replay()
+
+        result = subprocess.run(
+            [_find_posix_shell(), "-ec", _extract_documented_workflow(workflow)],
+            capture_output=True,
+            check=False,
+            cwd=tmp_path,
+            stdin=subprocess.DEVNULL,
+            text=True,
+        )
+
+>       cmd_mox.verify()
+
+tests/test_documented_workflows.py:170:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+.venv/lib/python3.15t/site-packages/cmd_mox/controller.py:402: in verify
+    self._run_verifiers()
+.venv/lib/python3.15t/site-packages/cmd_mox/controller.py:772: in _run_verifiers
+    CountVerifier().verify(expectations, inv_map)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+expectations = {'mktemp': Expectation(name='mktemp', args=['-d'], match_args=None, stdin=None, env={}, count=1, ordered=False), 'git': Expectation(name='git', args=None, match_args=None, stdin=None, env={}, count=4, ordered=False)}
+invocations = {'mktemp': [Invocation({'command': 'mktemp', 'args': ['-d'], 'stdin': '', 'stdout': '/tmp/pytest-of-leynos/pytest-2642...-8beb-4e5c-bad2-60cc3ccf757e/.venv/bin:/usr/local/bin:/usr/bin:/bin', '_': '/tmp/cmdmox-main-2262134-6ctk0lr_/git'}})]}
+
+    @staticmethod
+    def verify(
+        expectations: cabc.Mapping[str, Expectation],
+        invocations: cabc.Mapping[str, list[Invocation]],
+    ) -> None:
+        """Validate invocation counts against ``expectations``.
+
+        Parameters
+        ----------
+        expectations : collections.abc.Mapping
+            Registered expectations keyed by command name.
+        invocations : collections.abc.Mapping
+            Recorded invocations keyed by command name.
+
+        Raises
+        ------
+        UnfulfilledExpectationError
+            If a command has fewer invocations than expected.
+        UnexpectedCommandError
+            If a command has more invocations than expected.
+        """
+        for name, exp in expectations.items():
+            calls = invocations.get(name, [])
+            focus_env = exp.env.keys()
+            include_stdin = exp.stdin is not None
+            if len(calls) < exp.count:
+>               raise UnfulfilledExpectationError(
+                    _count_diagnostic(
+                        "Unfulfilled expectation.",
+                        exp,
+                        calls,
+                        (
+                            "Recorded invocations",
+                            _describe_invocations(
+                                calls,
+                                focus_env=focus_env,
+                                include_stdin=include_stdin,
+                                safe_args=_masked_call_arguments(calls, [exp]),
+                            ),
+                        ),
+                    )
+                )
+E               cmd_mox.errors.UnfulfilledExpectationError: Unfulfilled expectation.
+E
+E               Expected:
+E                 git()
+E                 expected calls=4
+E
+E               Observed calls:
+E                 3 (expected 4)
+E
+E               Recorded invocations:
+E                 git('diff', '--cached')
+E                 git('diff')
+E                 git('commit', '-F', '/tmp/pytest-of-leynos/pytest-264299/test_documented_workflow_clean4/temporary/COMMIT_MSG.md')
+
+.venv/lib/python3.15t/site-packages/cmd_mox/verifiers.py:588: UnfulfilledExpectationError
+____ test_documented_workflow_cleans_temporary_files[absent-failure-commit] ____
+
+tmp_path = PosixPath('/tmp/pytest-of-leynos/pytest-264299/test_documented_workflow_clean6')
+workflow = _DocumentedWorkflow(name='commit', skill_path=PosixPath('skills/commit-message/SKILL.md'), directory_variable='COMMIT_...eanup_commit_message', artefact_name='COMMIT_MSG.md', command_name='git', command_calls=4, failure_subcommand='commit')
+case = _WorkflowCase(name='absent-failure', expected_status=1, remove_artefact=True)
+cmd_mox = <cmd_mox.controller.CmdMox object at 0x5fb17801350>
+
+    @pytest.mark.cmd_mox(auto_lifecycle=False)
+    @pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda workflow: workflow.name)
+    @pytest.mark.parametrize("case", CASES, ids=lambda case: case.name)
+    def test_documented_workflow_cleans_temporary_files(
+        tmp_path: Path,
+        workflow: _DocumentedWorkflow,
+        case: _WorkflowCase,
+        cmd_mox: CmdMox,
+    ) -> None:
+        """Run each complete workflow through explicit and EXIT-trap cleanup paths."""
+        temporary_directory = tmp_path / "temporary"
+        sibling_directory = tmp_path / "sibling"
+        artefact_path = temporary_directory / workflow.artefact_name
+        temporary_directory.mkdir()
+        sibling_directory.mkdir()
+        (tmp_path / "parent.sentinel").write_text("parent", encoding="utf-8")
+        (sibling_directory / "sibling.sentinel").write_text("sibling", encoding="utf-8")
+        removed_artefacts: list[Path] = []
+
+        def _external_response(invocation: Invocation) -> tuple[str, str, int]:
+            """Return the controlled external-command response for this case."""
+            if invocation.args[0] == workflow.failure_subcommand:
+                if case.remove_artefact:
+                    artefact_path.unlink()
+                    removed_artefacts.append(artefact_path)
+                return "", "", case.expected_status
+            return "", "", 0
+
+        cmd_mox.mock("mktemp").with_args("-d").returns(stdout=f"{temporary_directory}\n")
+        external_command = cmd_mox.mock(workflow.command_name).runs(_external_response)
+        external_command.times(workflow.command_calls)
+        cmd_mox.replay()
+
+        result = subprocess.run(
+            [_find_posix_shell(), "-ec", _extract_documented_workflow(workflow)],
+            capture_output=True,
+            check=False,
+            cwd=tmp_path,
+            stdin=subprocess.DEVNULL,
+            text=True,
+        )
+
+>       cmd_mox.verify()
+
+tests/test_documented_workflows.py:170:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+.venv/lib/python3.15t/site-packages/cmd_mox/controller.py:402: in verify
+    self._run_verifiers()
+.venv/lib/python3.15t/site-packages/cmd_mox/controller.py:772: in _run_verifiers
+    CountVerifier().verify(expectations, inv_map)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+expectations = {'mktemp': Expectation(name='mktemp', args=['-d'], match_args=None, stdin=None, env={}, count=1, ordered=False), 'git': Expectation(name='git', args=None, match_args=None, stdin=None, env={}, count=4, ordered=False)}
+invocations = {'mktemp': [Invocation({'command': 'mktemp', 'args': ['-d'], 'stdin': '', 'stdout': '/tmp/pytest-of-leynos/pytest-2642...-8beb-4e5c-bad2-60cc3ccf757e/.venv/bin:/usr/local/bin:/usr/bin:/bin', '_': '/tmp/cmdmox-main-2262134-y9dx16lb/git'}})]}
+
+    @staticmethod
+    def verify(
+        expectations: cabc.Mapping[str, Expectation],
+        invocations: cabc.Mapping[str, list[Invocation]],
+    ) -> None:
+        """Validate invocation counts against ``expectations``.
+
+        Parameters
+        ----------
+        expectations : collections.abc.Mapping
+            Registered expectations keyed by command name.
+        invocations : collections.abc.Mapping
+            Recorded invocations keyed by command name.
+
+        Raises
+        ------
+        UnfulfilledExpectationError
+            If a command has fewer invocations than expected.
+        UnexpectedCommandError
+            If a command has more invocations than expected.
+        """
+        for name, exp in expectations.items():
+            calls = invocations.get(name, [])
+            focus_env = exp.env.keys()
+            include_stdin = exp.stdin is not None
+            if len(calls) < exp.count:
+>               raise UnfulfilledExpectationError(
+                    _count_diagnostic(
+                        "Unfulfilled expectation.",
+                        exp,
+                        calls,
+                        (
+                            "Recorded invocations",
+                            _describe_invocations(
+                                calls,
+                                focus_env=focus_env,
+                                include_stdin=include_stdin,
+                                safe_args=_masked_call_arguments(calls, [exp]),
+                            ),
+                        ),
+                    )
+                )
+E               cmd_mox.errors.UnfulfilledExpectationError: Unfulfilled expectation.
+E
+E               Expected:
+E                 git()
+E                 expected calls=4
+E
+E               Observed calls:
+E                 3 (expected 4)
+E
+E               Recorded invocations:
+E                 git('diff', '--cached')
+E                 git('diff')
+E                 git('commit', '-F', '/tmp/pytest-of-leynos/pytest-264299/test_documented_workflow_clean6/temporary/COMMIT_MSG.md')
+
+.venv/lib/python3.15t/site-packages/cmd_mox/verifiers.py:588: UnfulfilledExpectationError
+=========================== short test summary info ============================
+FAILED tests/test_documented_workflows.py::test_documented_workflow_cleans_temporary_files[success-commit]
+FAILED tests/test_documented_workflows.py::test_documented_workflow_cleans_temporary_files[failure-commit]
+FAILED tests/test_documented_workflows.py::test_documented_workflow_cleans_temporary_files[absent-success-commit]
+FAILED tests/test_documented_workflows.py::test_documented_workflow_cleans_temporary_files[absent-failure-commit]
+4 failed, 4 passed in 4.99s

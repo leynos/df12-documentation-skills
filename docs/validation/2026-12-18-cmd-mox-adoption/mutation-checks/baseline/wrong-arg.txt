@@ -1,0 +1,121 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_documented_workflow_cleans_temporary_files[success-commit] ________
+
+tmp_path = PosixPath('/tmp/pytest-of-leynos/pytest-264287/test_documented_workflow_clean0')
+workflow = _DocumentedWorkflow(name='commit', skill_path=PosixPath('skills/commit-message/SKILL.md'), directory_variable='COMMIT_...eanup_commit_message', artefact_name='COMMIT_MSG.md', command_name='git', command_calls=4, failure_subcommand='commit')
+case = _WorkflowCase(name='success', expected_status=0, remove_artefact=False)
+cmd_mox = <cmd_mox.controller.CmdMox object at 0x37334d98590>
+
+    @pytest.mark.cmd_mox(auto_lifecycle=False)
+    @pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda workflow: workflow.name)
+    @pytest.mark.parametrize("case", CASES, ids=lambda case: case.name)
+    def test_documented_workflow_cleans_temporary_files(
+        tmp_path: Path,
+        workflow: _DocumentedWorkflow,
+        case: _WorkflowCase,
+        cmd_mox: CmdMox,
+    ) -> None:
+        """Run each complete workflow through explicit and EXIT-trap cleanup paths."""
+        temporary_directory = tmp_path / "temporary"
+        sibling_directory = tmp_path / "sibling"
+        artefact_path = temporary_directory / workflow.artefact_name
+        temporary_directory.mkdir()
+        sibling_directory.mkdir()
+        (tmp_path / "parent.sentinel").write_text("parent", encoding="utf-8")
+        (sibling_directory / "sibling.sentinel").write_text("sibling", encoding="utf-8")
+        removed_artefacts: list[Path] = []
+
+        def _external_response(invocation: Invocation) -> tuple[str, str, int]:
+            """Return the controlled external-command response for this case."""
+            if invocation.args[0] == workflow.failure_subcommand:
+                if case.remove_artefact:
+                    artefact_path.unlink()
+                    removed_artefacts.append(artefact_path)
+                return "", "", case.expected_status
+            return "", "", 0
+
+        cmd_mox.mock("mktemp").with_args("-d").returns(stdout=f"{temporary_directory}\n")
+        external_command = cmd_mox.mock(workflow.command_name).runs(_external_response)
+        external_command.times(workflow.command_calls)
+        cmd_mox.replay()
+
+        result = subprocess.run(
+            [_find_posix_shell(), "-ec", _extract_documented_workflow(workflow)],
+            capture_output=True,
+            check=False,
+            cwd=tmp_path,
+            text=True,
+        )
+
+>       cmd_mox.verify()
+
+tests/test_documented_workflows.py:170:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+.venv/lib/python3.15t/site-packages/cmd_mox/controller.py:278: in verify
+    self._run_verifiers()
+.venv/lib/python3.15t/site-packages/cmd_mox/controller.py:504: in _run_verifiers
+    UnexpectedCommandVerifier().verify(self.journal, self._doubles)
+.venv/lib/python3.15t/site-packages/cmd_mox/verifiers.py:166: in verify
+    self._process_single_invocation(inv, doubles, mock_counts)
+.venv/lib/python3.15t/site-packages/cmd_mox/verifiers.py:182: in _process_single_invocation
+    self._validate_expectation_match(inv, dbl, mock_counts)
+.venv/lib/python3.15t/site-packages/cmd_mox/verifiers.py:192: in _validate_expectation_match
+    self._raise_expectation_mismatch_error(exp, inv)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <cmd_mox.verifiers.UnexpectedCommandVerifier object at 0x37334d99010>
+exp = Expectation(name='mktemp', args=['-d'], match_args=None, stdin=None, env={}, count=1, ordered=False)
+inv = Invocation({'command': 'mktemp', 'args': ['-d', '-t', 'extra'], 'stdin': '', 'stdout': '/tmp/pytest-of-leynos/pytest-2...t/issue26-baseline-worktree/.venv/bin:/usr/local/bin:/usr/bin:/bin', '_': '/tmp/cmdmox-main-2064745-jala2gyt/mktemp'}})
+
+    def _raise_expectation_mismatch_error(
+        self,
+        exp: Expectation,
+        inv: Invocation,
+    ) -> None:
+        reason = exp.explain_mismatch(inv)
+        msg = _format_sections(
+            "Unexpected command invocation.",
+            [
+                ("Expected", _describe_expectation(exp)),
+                (
+                    "Actual",
+                    _describe_invocation(
+                        inv,
+                        focus_env=exp.env.keys(),
+                        include_stdin=exp.stdin is not None,
+                    ),
+                ),
+                ("Reason", reason),
+            ],
+        )
+>       raise UnexpectedCommandError(msg)
+E       cmd_mox.errors.UnexpectedCommandError: Unexpected command invocation.
+E
+E       Expected:
+E         mktemp('-d')
+E
+E       Actual:
+E         mktemp('-d', '-t', 'extra')
+E
+E       Reason:
+E         arguments ['-d', '-t', 'extra'] != ['-d']
+
+.venv/lib/python3.15t/site-packages/cmd_mox/verifiers.py:250: UnexpectedCommandError
+------------------------------ Captured log call -------------------------------
+ERROR    cmd_mox.ipc.server:server.py:373 IPC received malformed JSON
+Traceback (most recent call last):
+  File "/home/leynos/git/issue26-baseline-worktree/.venv/lib/python3.15t/site-packages/cmd_mox/ipc/server.py", line 371, in _parse_payload
+    obj = json.loads(raw.decode("utf-8"))
+  File "/home/leynos/.local/share/uv/python/cpython-3.15.2+freethreaded-linux-x86_64-gnu/lib/python3.15t/json/__init__.py", line 371, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/home/leynos/.local/share/uv/python/cpython-3.15.2+freethreaded-linux-x86_64-gnu/lib/python3.15t/json/decoder.py", line 358, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/leynos/.local/share/uv/python/cpython-3.15.2+freethreaded-linux-x86_64-gnu/lib/python3.15t/json/decoder.py", line 376, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+=========================== short test summary info ============================
+FAILED tests/test_documented_workflows.py::test_documented_workflow_cleans_temporary_files[success-commit]
+1 failed in 1.25s

@@ -1,7 +1,7 @@
-# CmdMox adoption performance evidence, 18 December 2026
+# CmdMox adoption evidence, 18 December 2026
 
-These files are the raw benchmark output collected for the adoption of CmdMox
-v0.3.0-beta1 (issue
+These files are the raw benchmark and failure-detection evidence collected for
+the adoption of CmdMox v0.3.0-beta1 (issue
 [#26](https://github.com/leynos/df12-documentation-skills/issues/26)). The
 analysis, methodology and limitations are recorded in the
 [adoption postmortem](../../postmortems/cmd-mox-v0-3-0-beta1-adoption.md#performance).
@@ -24,6 +24,8 @@ produced, without discarding outliers.
 - Python: uv-managed `3.15.2` free-threaded build for both worktrees.
 - Host: Rocky Linux 10.2, kernel `6.12.0-211.62.1.el10_2.x86_64`, 24 logical
   CPUs; shared host with other work running concurrently.
+- Linux is the repository's supported platform; macOS and Windows are
+  unsupported.
 - Subprocess calls used captured output, `stdin=subprocess.DEVNULL` and no
   shell unless the workload explicitly ran documented shell text.
 
@@ -39,6 +41,7 @@ produced, without discarding outliers.
 | `shim-startup.json`        | Twelve alternating invocations of a symlinked shim with no `CMOX_IPC_SOCKET`, stopping at `IPC socket not specified`; records `median_ms`, `min_ms`, `max_ms` and all `samples_ms` per version.                                                                              |
 | `import-time.json`         | Ten alternating fresh-process runs of plain interpreter startup (`startup_ms`) and `import cmd_mox.shim` (`shim_import_ms`); records medians and all samples per version.                                                                                                    |
 | `import-time-profile.json` | Ten alternating `-X importtime` runs of the shim script; records cumulative `cmd_mox` and `cmd_mox.controller` import milliseconds and samples per version.                                                                                                                  |
+| `mutation-checks/`         | Reproduced mutation-check runs for baseline 0.2.0 and candidate 0.3.0b1: per-run `.cmd` command/exit-status records, raw pytest `.txt` output, `environment.txt` and `restoration.txt`. See [Failure-detection (mutation) checks](#failure-detection-mutation-checks).       |
 
 ## Conventions
 
@@ -53,8 +56,10 @@ high-water mark across all child processes in the benchmark process, not
 per-run peak memory; it never decreases within a process and depends on sample
 order. Do not compare those values as per-version memory.
 
-`SHA256SUMS` records the digest of every file, with the README digest first and
-the remaining paths in `LC_ALL=C` order.
+The `mutation-checks/` text files are captured pytest output stored verbatim
+apart from stripping trailing whitespace; `.txt` keeps them outside the
+Markdown gates. `SHA256SUMS` records the digest of every file, with the README
+digest first and the remaining paths in `LC_ALL=C` order.
 
 ## Reproduction
 
@@ -129,3 +134,41 @@ gate was also run in a detached worktree of the candidate with a Python 3.12.13
 The failure is upstream issue
 [#425](https://github.com/leynos/cmd-mox/issues/425); the setting is a standard
 CPython interpreter option, not a CmdMox patch or wrapper.
+
+## Failure-detection (mutation) checks
+
+`mutation-checks/` records a fresh reproduction of the five representative
+mutation checks on 18 December 2026. Each case mutates the documented shell
+block in the named skill file, runs the specified pytest node with
+`pytest -q --color=no -p no:cacheprovider` under `env -i` with `HOME`, a minimal
+`PATH`, `LANG=C.UTF-8` and `LC_ALL=C.UTF-8`, captures the raw output, and then
+restores the file with `git checkout --`. The exact command and exit status are
+in each case's `.cmd` file; the raw output is in the matching `.txt` file.
+
+- Baseline: `/home/leynos/git/issue26-baseline-worktree`, detached at
+  `2aa55237cdb7c81b1056a15dffff36260d9a28bd`, Python `3.15.2`, `cmd-mox 0.2.0`.
+- Candidate: the issue #26 worktree at `e3111a2`, Python `3.15.2`,
+  `cmd-mox 0.3.0b1`.
+- Both worktrees show no tracked changes after the mutations are reverted:
+  `git status --short --untracked-files=no` is empty and `git diff --exit-code`
+  for the two skill files exits 0; see each `restoration.txt`.
+- Per-run records are `mutation-checks/{baseline,candidate}/<case>.cmd` (for
+  example `mutation-checks/baseline/wrong-arg.cmd`) and the matching `.txt`
+  output (for example `mutation-checks/baseline/wrong-arg.txt`).
+
+*Table 2: Reproduced mutation-check outcomes.*
+
+| Case                       | Mutation and test target                                                                                                                                                                           | Baseline 0.2.0                                                                                                                                                                      | Candidate 0.3.0b1                                                                                                              |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `missing-commit-preflight` | Remove `git status --short` from `skills/commit-message/SKILL.md`; run `tests/test_documented_workflows.py`                                                                                        | Exit 1; 4 failed, 4 passed in 13.02 s; `UnfulfilledExpectationError` (`expected calls=4`, observed 3); 4 malformed-JSON tracebacks in 26,785 bytes (26,529 without trailing spaces) | Exit 1; 4 failed, 4 passed in 4.99 s; same error; 0 malformed-JSON tracebacks in 23,388 bytes (23,100 without trailing spaces) |
+| `extra-git-call`           | Duplicate `git status --short`; run `tests/test_documented_workflows.py::test_documented_workflow_cleans_temporary_files[success-commit]`                                                          | Exit 1; 1 failed in 1.53 s; `UnexpectedCommandError` (`expected calls=4`, observed 5); 1 malformed-JSON traceback                                                                   | Exit 1; 1 failed in 1.61 s; same error; 0 malformed-JSON tracebacks                                                            |
+| `wrong-arg`                | Change `mktemp -d` to `mktemp -d -t extra`; run the same `[success-commit]` node                                                                                                                   | Exit 1; 1 failed in 1.25 s; `UnexpectedCommandError` (`Expected: mktemp('-d')`, `Actual: mktemp('-d', '-t', 'extra')`); 1 malformed-JSON traceback                                  | Exit 1; 1 failed in 1.21 s; same error; 0 malformed-JSON tracebacks                                                            |
+| `zero-unlink`              | Add `unlink "$PR_BODY_DIR/absent"` in the empty PR directory branch of `skills/pr-creation/SKILL.md`; run `tests/test_temporary_file_cleanup.py::test_cleanup_scope_for_empty_directory_value[pr]` | Exit 1; 1 failed in 0.89 s; `UnexpectedCommandError` (`expected calls=0`, observed 1, last call `unlink('/absent')`); 1 malformed-JSON traceback                                    | Exit 1; 1 failed in 0.69 s; same error; 0 malformed-JSON tracebacks                                                            |
+| `zero-rmdir`               | Add `rmdir "$PR_BODY_DIR"` in the same branch; run the same `[pr]` node                                                                                                                            | Exit 1; 1 failed in 0.83 s; `UnexpectedCommandError` (`expected calls=0`, observed 1, last call `rmdir('')`); 1 malformed-JSON traceback                                            | Exit 1; 1 failed in 0.77 s; same error; 0 malformed-JSON tracebacks                                                            |
+
+The candidate runs emitted no `IPC received malformed JSON` tracebacks. The raw
+captures before trailing-space stripping contained 26,785 bytes for the
+baseline missing-preflight module run and 23,388 bytes for the candidate run;
+the corresponding committed `.txt` files are 26,529 and 23,100 bytes because
+only trailing whitespace was stripped. The earlier benchmark run's 89
+malformed-JSON tracebacks in 95,675 bytes remain a separate measurement.

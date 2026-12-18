@@ -170,11 +170,15 @@ Additional usage facts:
   with both `auto_lifecycle` and `fail_fast` options; the tests pass
   `auto_lifecycle=False` to it. The 0.3.0b1 plugin also registers its marker
   signature.
-- **Platform assumptions.** Both modules require a POSIX shell (`sh`) to run
-  the documented shell text. The suite is therefore exercised on Linux with
-  Unix-domain sockets and was not run on Windows or macOS. CmdMox supports both
-  Unix-domain sockets and Windows named pipes; no repository-specific CmdMox
-  configuration chooses between them.
+- **Platform assumptions.** Linux is the only supported platform for the
+  documented workflows, tests and maintenance gates; macOS and Windows are
+  explicitly unsupported (see
+  [Supported platform](developers-guide.md#supported-platform)). Both modules
+  require a POSIX shell (`sh`) to run the documented shell text, and the
+  workflow tests use POSIX `mktemp`, `unlink` and `rmdir`; no macOS or Windows
+  test result is claimed. The suite is exercised on Linux with Unix-domain
+  sockets. CmdMox supports both Unix-domain sockets and Windows named pipes; no
+  repository-specific CmdMox configuration chooses between them.
 - **Parallel execution.** The repository declares no `pytest-xdist`
   dependency and does not run tests in parallel. CmdMox's 0.3.0b1 worker
   scoping was not exercised.
@@ -298,31 +302,38 @@ make test
   [Direct invocation caveat](#direct-invocation-caveat).
 - Repeated runs for stability: all interleaved and standalone runs of the
   target modules and full suite passed; no test failure was observed in the
-  recorded Linux runs. Cross-platform flake rate was not measured; see the
-  postmortem's limitations.
+  recorded Linux runs. macOS and Windows are unsupported platforms, so their
+  flake rate was not measured; see the postmortem's limitations.
 
 ### Failure-detection (mutation) checks
 
 Representative mutations were applied temporarily to the code or expectations
 under test and reverted after each run. Both the baseline and the upgraded
-suite exited non-zero with the expected CmdMox verification error.
+suite exited non-zero with the expected CmdMox verification error. The checks
+were reproduced on 18 December 2026 on baseline 0.2.0 at `2aa5523` and
+candidate 0.3.0b1 at `e3111a2` using `env -i` with a minimal environment, with
+the exact commands, exit statuses, raw pytest output and restoration evidence
+recorded in the
+[validation mutation evidence](validation/2026-12-18-cmd-mox-adoption/README.md#failure-detection-mutation-checks).
 
 *Table 7: Mutation checks before and after the upgrade.*
 
-| Mutation                                                           | Expected CmdMox failure                                                                                             | Baseline 0.2.0 result                           | Upgraded 0.3.0b1 result                          |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------ |
-| Remove the `git status --short` preflight from the commit workflow | `UnfulfilledExpectationError` (`expected calls=4`, observed 3)                                                      | Failed as expected; 4 parametrized cases failed | Failed as expected; targeted success case failed |
-| Add an extra `git` call beyond the expected count                  | `UnexpectedCommandError` (`expected calls=4`, observed 5)                                                           | Failed as expected                              | Failed as expected                               |
-| Change `mktemp -d` to `mktemp -d -t extra`                         | `UnexpectedCommandError` (`Expected: mktemp('-d')`, `Actual: mktemp('-d', '-t', 'extra')`, reason arguments differ) | Failed as expected                              | Failed as expected                               |
-| Invoke `unlink` in the PR empty-directory case                     | `UnexpectedCommandError` from the `times(0)` mock (`expected calls=0`, observed 1)                                  | Failed as expected                              | Failed as expected                               |
-| Invoke `rmdir` in the PR empty-directory case                      | `UnexpectedCommandError` from the `times(0)` mock (`expected calls=0`, observed 1)                                  | Failed as expected                              | Failed as expected                               |
+| Mutation                                                           | Expected CmdMox failure                                                                                             | Baseline 0.2.0 result                             | Upgraded 0.3.0b1 result                           |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------- |
+| Remove the `git status --short` preflight from the commit workflow | `UnfulfilledExpectationError` (`expected calls=4`, observed 3)                                                      | Exit 1; 4 failed, 4 passed in the workflow module | Exit 1; 4 failed, 4 passed in the workflow module |
+| Add an extra `git` call beyond the expected count                  | `UnexpectedCommandError` (`expected calls=4`, observed 5)                                                           | Exit 1; targeted `success-commit` case failed     | Exit 1; targeted `success-commit` case failed     |
+| Change `mktemp -d` to `mktemp -d -t extra`                         | `UnexpectedCommandError` (`Expected: mktemp('-d')`, `Actual: mktemp('-d', '-t', 'extra')`, reason arguments differ) | Exit 1; targeted `success-commit` case failed     | Exit 1; targeted `success-commit` case failed     |
+| Invoke `unlink` in the PR empty-directory case                     | `UnexpectedCommandError` from the `times(0)` mock (`expected calls=0`, observed 1)                                  | Exit 1; targeted `pr` case failed                 | Exit 1; targeted `pr` case failed                 |
+| Invoke `rmdir` in the PR empty-directory case                      | `UnexpectedCommandError` from the `times(0)` mock (`expected calls=0`, observed 1)                                  | Exit 1; targeted `pr` case failed                 | Exit 1; targeted `pr` case failed                 |
 
 The upgraded failure output is cleaner than the baseline output in the same
-checks: the baseline `missing commit preflight` run emitted four
-`IPC received malformed JSON` tracebacks in 41,479 bytes of output, while the
-upgraded run emitted none in 9,604 bytes. A separate benchmark run produced 89
-such malformed-JSON tracebacks (95,675 bytes) from 0.2.0 and none from 0.3.0b1.
-This is a positive diagnostic improvement from the new server-side guard.
+checks: the reproduced baseline `missing commit preflight` module run emitted
+four `IPC received malformed JSON` tracebacks in 26,785 bytes of output, while
+the upgraded module run emitted none in 23,388 bytes. The other four baseline
+runs each emitted one such traceback and the upgraded runs none. A separate
+earlier benchmark run produced 89 malformed-JSON tracebacks (95,675 bytes) from
+0.2.0 and none from 0.3.0b1. This is a positive diagnostic improvement from the
+new server-side guard.
 
 ### Direct invocation caveat
 
@@ -403,8 +414,10 @@ Known limitations of this adoption:
   recipe sets `PYTHONSAFEPATH=1` so the supported gate passes on Python 3.12;
   direct `.venv/bin/pytest` on Python 3.12 also requires `PYTHONSAFEPATH=1` and
   `.venv/bin` first on `PATH`.
-- Performance measurements cover Linux with Python 3.15.2 on a shared host.
-  macOS, Windows and `pytest-xdist` execution were not measured.
+- Linux is the only supported platform for the documented workflows, tests
+  and maintenance gates; macOS and Windows are explicitly unsupported. The
+  Linux performance measurements used Python 3.15.2 on a shared host, and
+  `pytest-xdist` execution was not measured.
 - The vendored guides are pinned to `v0.3.0-beta1` and must not be hand-edited.
 
 ## Refreshing the guides
