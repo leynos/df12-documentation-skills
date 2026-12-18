@@ -25,13 +25,17 @@ benchmark data is published under
   timing did not show a reliable regression because it is dominated by
   unrelated tests and shared-host variance. The regression is reported in
   [CmdMox #538](https://github.com/leynos/cmd-mox/issues/538).
-- **Python 3.12 can break a shim before IPC starts.** Running
-  `.venv/bin/pytest` with a `PATH` that resolved `python3` to system Python
-  3.12.15 failed 9 of 27 CmdMox tests because the 0.3.0b1 shim imports `uuid`
-  before bootstrapping and `cmd_mox/platform.py` shadows the standard library.
-  The supported uv-gate path passes; this is upstream issue
-  [#425](https://github.com/leynos/cmd-mox/issues/425), with downstream
-  evidence added in a comment.
+- **Python 3.12 can break a shim before IPC starts.** Running the supported
+  `make test` gate with Python 3.12.13 failed 9 of 323 tests before the
+  Makefile mitigation, while 0.2.0 passed 323 of 323 on the same interpreter;
+  direct `.venv/bin/pytest` with a `PATH` that resolved system Python 3.12.15
+  failed 9 of 27 CmdMox tests. The 0.3.0b1 shim imports `uuid` before
+  bootstrapping and `cmd_mox/platform.py` shadows the standard library. The
+  `test` recipe now sets `PYTHONSAFEPATH=1`, which keeps the symlinked shim's
+  directory off `sys.path` and lets the unmodified package pass 323 of 323 on
+  Python 3.12.13; the default uv-gate environment (Python 3.15.2) also passes.
+  This is upstream issue [#425](https://github.com/leynos/cmd-mox/issues/425),
+  with downstream evidence added in a comment.
 - **The migration guides were adequate but not sufficient for every failure
   mode.** Migration sections 4, 8 and 12 directly matched the repository; the
   table-driven guide made the scope easy to establish. The guide did not
@@ -150,8 +154,8 @@ collection and analysis.
 
 ## API flexibility
 
-CmdMox expressed every requirement in the repository's tests without a local
-wrapper, patch or workaround:
+CmdMox expressed every requirement in the repository's tests without any CmdMox
+wrapper, patch or private API use:
 
 - **Deterministic command responses.** `mock` and `stub` with `returns()` and
   `runs()` supplied fixed stdout, stderr and exit codes for `mktemp`, `git`,
@@ -290,8 +294,12 @@ Summary of the tracked diff, excluding generated documentation:
 - Lockfile: `uv.lock` changed only the `cmd-mox` version, hashes, sizes,
   upload times and dependency specifier; all other locked packages were
   unchanged.
-- Local helpers, patches or workarounds: **none added, none removed, none
-  retained**. The repository never had a CmdMox wrapper.
+- Makefile: the `test` recipe sets `PYTHONSAFEPATH=1` before the uv-gate
+  invocation, with a comment explaining the Python 3.12 mitigation.
+- Local helpers or CmdMox patches: **none added, none removed, none
+  retained**. The repository never had a CmdMox wrapper. The `test` recipe's
+  `PYTHONSAFEPATH=1` is a standard CPython interpreter setting for upstream
+  #425, not a CmdMox patch or wrapper.
 - Dependencies: the installed package set remained 31 distributions before
   and after; `cmd-mox` moved from 0.2.0 to 0.3.0b1, and no dependency was
   introduced or eliminated.
@@ -310,10 +318,11 @@ release and producing trustworthy evidence:
 - Benchmarking on a shared host with fluctuating load required interleaving
   baseline and candidate runs, both before and after each other, and repeating
   the complete suite, target modules and microbenchmarks.
-- Diagnosing the direct-invocation failure required isolating the `PATH`
-  difference, reproducing the Python 3.12 `uuid`/`platform` shadowing, and
-  confirming that the uv-gate invocation does not hit it. No local workaround
-  was added; the supported gate path was left as the documented workflow.
+- Diagnosing the Python 3.12 failure required isolating the `PATH` difference,
+  reproducing the `uuid`/`platform` shadowing, and running the supported gate
+  under Python 3.12.13. The test recipe now sets `PYTHONSAFEPATH=1`; no CmdMox
+  source or wrapper was changed, and the supported gate path remains the
+  documented workflow.
 - No CmdMox documentation example or API call needed to be wrapped, forked or
   patched to complete the upgrade.
 
@@ -323,9 +332,10 @@ release and producing trustworthy evidence:
   non-beta release requires a deliberate re-verification and re-vendoring step.
 - The shim startup regression (upstream #538) remains open. The repository's
   suite is still fast in aggregate, but per-invocation cost is higher.
-- The Python 3.12 direct-invocation hazard (#425) remains open. The
-  repository's supported gate uses uv-gate's clean environment and Python
-  3.15.2. Running `.venv/bin/pytest` directly requires `.venv/bin` on `PATH`.
+- The Python 3.12 shim bootstrap defect (#425) remains open upstream. The
+  `test` recipe sets `PYTHONSAFEPATH=1` so the supported `make test` gate
+  passes on Python 3.12.13; direct `.venv/bin/pytest` on Python 3.12 requires
+  `PYTHONSAFEPATH=1` and `.venv/bin` first on `PATH`.
 - Cross-platform behaviour (macOS, Windows) and parallel test execution with
   `pytest-xdist` were not measured; the repository does not depend on
   `pytest-xdist`.
@@ -391,8 +401,13 @@ calls on both versions.
    per version. Standalone three-run timings were also recorded before and
    after the change, but are not used as the primary comparison.
 
-The benchmark harness and raw output files are published under
+The raw output files are published under
 [`docs/validation/2026-12-18-cmd-mox-adoption/`](../validation/2026-12-18-cmd-mox-adoption/README.md).
+The temporary benchmark scripts used to collect them were local scratch
+tooling and are not committed. The workloads above define the measurements; the
+[evidence README](../validation/2026-12-18-cmd-mox-adoption/README.md#reproduction)
+records the environment, commands, alternation and sample counts needed to
+reproduce them.
 
 ### Raw results and interpretation
 
@@ -480,8 +495,9 @@ handling:
   import chain on 0.3.0b1 and a module-level `uuid` import in the shim.
 - A new upstream issue, [#538](https://github.com/leynos/cmd-mox/issues/538),
   records the measurements, the minimal reproduction and the likely import
-  areas. No local workaround was introduced; changing the shim or patching
-  CmdMox would violate the public-API and no-private-patch constraints.
+  areas. No local workaround was introduced for the startup regression;
+  changing the shim or patching CmdMox would violate the public-API and
+  no-private-patch constraints.
 
 ### Variability and limitations
 
@@ -520,13 +536,13 @@ handling:
 
 *Table 4: Actionable upstream findings.*
 
-| Finding                                                           | Evidence and affected area                                                                                                                                                                                                                                                                     | Minimal reproduction and impact                                                                                                                                                                                          | Priority and proposed direction                                                                                                                                                                                                                    | Upstream issue                                                                                                                                                               |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shim startup latency regression                                   | 90.11→144.95 ms successful call; 88.17→144.68 ms error call; startup-to-error 122.24→195.86 ms; `-X importtime` import growth. Affects `cmd_mox/shim.py` and the `cmd_mox`/controller import graph.                                                                                            | Minimal snippet in #538: stub `cmd-mox-bench`, 20 `subprocess.run` calls, compare environments with 0.2.0 and 0.3.0b1. Impact: ~55–75 ms of avoidable latency per mocked command invocation in any downstream suite.     | Medium (P2). Reduce shim import cost, for example by lazily importing controller-only diagnostic and redaction modules or trimming the shim import surface, without weakening diagnostics. Add a startup/import regression benchmark.              | [#538](https://github.com/leynos/cmd-mox/issues/538)                                                                                                                         |
-| Python 3.12 shim failure from module shadowing                    | `shim.py:15` imports `uuid` before `bootstrap_shim_path()`; with system Python 3.12, stdlib `uuid` imports `platform`, which resolves to `cmd_mox/platform.py`; `AttributeError: module 'platform' has no attribute 'system'`. Affects `cmd_mox/shim.py`, `_shim_bootstrap.py`, `platform.py`. | Reproduce by running a symlinked shim with `/usr/bin/python3` 3.12 on `PATH`; see downstream comment on #425. Impact: all shim invocations fail before IPC when the caller's `PATH` resolves Python 3.12 in this layout. | High (P1) for Python 3.12 adopters. Drop the script directory from `sys.path` before any package import or run via `python -m cmd_mox.shim`; move `uuid` below bootstrap; rename `platform.py` or avoid the collision; add a 3.12 regression test. | [#425](https://github.com/leynos/cmd-mox/issues/425)                                                                                                                         |
-| Documentation: shim requires working `python3` on caller's `PATH` | Users' guide's absolute-path recipe and troubleshooting section; downstream direct invocation resolved `/usr/bin/python3` 3.12.15 and failed 9 of 27 tests.                                                                                                                                    | Caller that builds a child `PATH` containing shims but not a usable interpreter; see #535 and the downstream comment. Impact: opaque failure before any CmdMox diagnostic.                                               | Medium (P2). Document the shebang, the `PATH` requirement and how to point at `sys.executable` when controlling `PATH`; add a troubleshooting entry for import tracebacks before IPC.                                                              | [#535](https://github.com/leynos/cmd-mox/issues/535)                                                                                                                         |
-| Users' guide contradictions and example wording                   | Three passages contradict other sections; record/replay fallback wording, "every example" claim, second-person heading. Affects `docs/users-guide.md`; downstream users relying on record/replay could be misled.                                                                              | Read the guide at `v0.3.0-beta1` against itself; see #536. Impact: documentation confusion rather than a runtime defect.                                                                                                 | Low/Medium (P3) documentation. Apply the clarifications in #537 or equivalent and check cross-references.                                                                                                                                          | [#536](https://github.com/leynos/cmd-mox/issues/536), [#537](https://github.com/leynos/cmd-mox/pull/537)                                                                     |
-| Public import examples use `cmd_mox.ipc`                          | Users' guide uses `from cmd_mox.ipc import Invocation` in multiple examples while `Invocation` is in `cmd_mox.__all__`; downstream policy requested top-level imports.                                                                                                                         | Compare examples in `docs/users-guide.md` with `cmd_mox/__init__.py`. Impact: adopters following a strict public-package rule must discover the top-level export themselves.                                             | Low (P3) documentation. Prefer `from cmd_mox import Invocation` in examples and note the `cmd_mox.ipc` compatibility path once.                                                                                                                    | Related to [#536](https://github.com/leynos/cmd-mox/issues/536), [#537](https://github.com/leynos/cmd-mox/pull/537) and [#415](https://github.com/leynos/cmd-mox/issues/415) |
+| Finding                                                           | Evidence and affected area                                                                                                                                                                                                                                                                                                                                                                                                | Minimal reproduction and impact                                                                                                                                                                                                                              | Priority and proposed direction                                                                                                                                                                                                                    | Upstream issue                                                                                                                                                               |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shim startup latency regression                                   | 90.11→144.95 ms successful call; 88.17→144.68 ms error call; startup-to-error 122.24→195.86 ms; `-X importtime` import growth. Affects `cmd_mox/shim.py` and the `cmd_mox`/controller import graph.                                                                                                                                                                                                                       | Minimal snippet in #538: stub `cmd-mox-bench`, 20 `subprocess.run` calls, compare environments with 0.2.0 and 0.3.0b1. Impact: ~55–75 ms of avoidable latency per mocked command invocation in any downstream suite.                                         | Medium (P2). Reduce shim import cost, for example by lazily importing controller-only diagnostic and redaction modules or trimming the shim import surface, without weakening diagnostics. Add a startup/import regression benchmark.              | [#538](https://github.com/leynos/cmd-mox/issues/538)                                                                                                                         |
+| Python 3.12 shim failure from module shadowing                    | `shim.py:15` imports `uuid` before `bootstrap_shim_path()`; with Python 3.12, stdlib `uuid` imports `platform`, which resolves to `cmd_mox/platform.py`; `AttributeError: module 'platform' has no attribute 'system'`. Supported `make test` on Python 3.12.13 failed 9 of 323 (baseline 0.2.0 passed 323 of 323); `PYTHONSAFEPATH=1` passes 323 of 323. Affects `cmd_mox/shim.py`, `_shim_bootstrap.py`, `platform.py`. | Run a symlinked shim (or the full suite via the uv gate) with Python 3.12.13; see [downstream comment](https://github.com/leynos/cmd-mox/issues/425#issuecomment-7829017320). Impact: shim invocations fail before IPC when the shim runs under Python 3.12. | High (P1) for Python 3.12 adopters. Drop the script directory from `sys.path` before any package import or run via `python -m cmd_mox.shim`; move `uuid` below bootstrap; rename `platform.py` or avoid the collision; add a 3.12 regression test. | [#425](https://github.com/leynos/cmd-mox/issues/425)                                                                                                                         |
+| Documentation: shim requires working `python3` on caller's `PATH` | Users' guide's absolute-path recipe and troubleshooting section; downstream direct invocation resolved `/usr/bin/python3` 3.12.15 and failed 9 of 27 tests.                                                                                                                                                                                                                                                               | Caller that builds a child `PATH` containing shims but not a usable interpreter; see #535 and the downstream comment. Impact: opaque failure before any CmdMox diagnostic.                                                                                   | Medium (P2). Document the shebang, the `PATH` requirement and how to point at `sys.executable` when controlling `PATH`; add a troubleshooting entry for import tracebacks before IPC.                                                              | [#535](https://github.com/leynos/cmd-mox/issues/535)                                                                                                                         |
+| Users' guide contradictions and example wording                   | Three passages contradict other sections; record/replay fallback wording, "every example" claim, second-person heading. Affects `docs/users-guide.md`; downstream users relying on record/replay could be misled.                                                                                                                                                                                                         | Read the guide at `v0.3.0-beta1` against itself; see #536. Impact: documentation confusion rather than a runtime defect.                                                                                                                                     | Low/Medium (P3) documentation. Apply the clarifications in #537 or equivalent and check cross-references.                                                                                                                                          | [#536](https://github.com/leynos/cmd-mox/issues/536), [#537](https://github.com/leynos/cmd-mox/pull/537)                                                                     |
+| Public import examples use `cmd_mox.ipc`                          | Users' guide uses `from cmd_mox.ipc import Invocation` in multiple examples while `Invocation` is in `cmd_mox.__all__`; downstream policy requested top-level imports.                                                                                                                                                                                                                                                    | Compare examples in `docs/users-guide.md` with `cmd_mox/__init__.py`. Impact: adopters following a strict public-package rule must discover the top-level export themselves.                                                                                 | Low (P3) documentation. Prefer `from cmd_mox import Invocation` in examples and note the `cmd_mox.ipc` compatibility path once.                                                                                                                    | Related to [#536](https://github.com/leynos/cmd-mox/issues/536), [#537](https://github.com/leynos/cmd-mox/pull/537) and [#415](https://github.com/leynos/cmd-mox/issues/415) |
 
 Additional notes:
 
@@ -543,15 +559,17 @@ Additional notes:
 - **Proposed focus for 0.3.0 final or beta 2.** The shim startup cost and the
   Python 3.12 bootstrap ordering are the two findings with the clearest
   practical impact for downstream adoption. Fixing them would improve both
-  performance and cross-version reliability without adding downstream
-  workarounds. The documentation fixes are small and can follow in the same
+  performance and cross-version reliability without requiring downstream
+  mitigations. The documentation fixes are small and can follow in the same
   release notes.
 
 ## Recommendations for this repository
 
-- Keep the Makefile/uv-gate test workflow as the documented way to run tests;
-  a direct `.venv/bin/pytest` invocation must put `.venv/bin` first on `PATH`
-  until upstream #425 is resolved.
+- Keep the Makefile/uv-gate test workflow as the documented way to run tests.
+  The `test` recipe sets `PYTHONSAFEPATH=1` for upstream #425; a direct
+  `.venv/bin/pytest` invocation on Python 3.12 requires `PYTHONSAFEPATH=1` and
+  `.venv/bin` first on `PATH`. Remove the setting and re-verify on Python 3.12
+  once #425 is fixed.
 - Re-run the vendoring tool and release-verification procedure when CmdMox
   publishes a later beta or final 0.3.0 release; do not hand-edit the vendored
   guides.

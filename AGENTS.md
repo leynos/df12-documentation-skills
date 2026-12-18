@@ -75,10 +75,11 @@ findings are in the
   [v0.3.0 migration guide](docs/cmd-mox-v0-3-0-migration-guide.md) are
   generated imports. Do not edit them by hand; refresh them with the
   `agent-helper-scripts` vendoring tool against a verified tag commit.
-- Run tests through `make test` or ensure `.venv/bin` is first on `PATH`.
-  Direct `.venv/bin/pytest` with system Python 3.12 on `PATH` can hit the
-  upstream shim bootstrap issue (#425) before CmdMox starts. No local
-  workaround is present; the supported uv-gate path passes.
+- Run tests through `make test`. Its recipe sets `PYTHONSAFEPATH=1` so a
+  Python 3.12 shim does not import `cmd_mox/platform.py` instead of the
+  standard library (upstream #425). Direct `.venv/bin/pytest` on Python 3.12
+  needs `PYTHONSAFEPATH=1` and `.venv/bin` first on `PATH`. The setting is an
+  interpreter option, not a CmdMox patch or wrapper; upstream #425 remains open.
 
 ## Documentation
 

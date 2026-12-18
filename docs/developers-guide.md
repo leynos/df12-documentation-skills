@@ -281,16 +281,18 @@ Use these conventions when adding or changing CmdMox tests:
   cleanup, Makefile wiring, `git ls-files`, validator scripts and
   `scripts/uv_gate.py`. Their justifications are recorded in the
   [real-process command classification](cmd-mox-adoption.md#real-process-and-unmocked-command-classification).
-- Run tests through `make test` or ensure `.venv/bin` is first on `PATH`.
-  Direct `.venv/bin/pytest` with system Python 3.12 on `PATH` can hit the
-  upstream `cmd_mox/platform.py` shadowing issue (#425) before a shim reaches
-  IPC; the uv-gate path uses the environment's interpreter.
+- Run tests through `make test`. Its recipe sets `PYTHONSAFEPATH=1` so a
+  Python 3.12 shim does not resolve `cmd_mox/platform.py` instead of the
+  standard library (upstream #425). Direct `.venv/bin/pytest` on Python 3.12
+  needs `PYTHONSAFEPATH=1` and `.venv/bin` first on `PATH`.
 
 Known upstream limitations during this adoption are the shim startup regression
 (#538), the Python 3.12 bootstrap failure (#425), the missing `python3` on
 `PATH` documentation (#535), and users' guide contradictions already tracked in
-issues #536 and #537. The repository pins the published wheel and adds no local
-CmdMox workaround.
+issues #536 and #537. The repository pins the published wheel and does not
+patch, wrap or reimplement CmdMox; the `test` recipe's `PYTHONSAFEPATH=1`
+setting is an interpreter option that keeps the supported gate working on
+Python 3.12 while #425 remains open.
 
 To refresh the guides, resolve the new release tag to its commit, check out
 that commit, and run `agent-helper-scripts/scripts/vendor_tagged_guides_cli.py`

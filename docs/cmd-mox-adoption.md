@@ -244,11 +244,20 @@ The tracked source change is deliberately small:
   `stdin=subprocess.DEVNULL` on the shell workflow subprocess.
 - `tests/test_temporary_file_cleanup.py`: `stdin=subprocess.DEVNULL` on the
   cleanup-function subprocess used by the CmdMox-covered test.
+- `Makefile`: the `test` recipe sets `PYTHONSAFEPATH=1` before the uv-gate
+  invocation. CmdMox 0.3.0b1's shim imports `uuid` before it removes its script
+  directory from `sys.path`, so on Python 3.12 a symlinked shim can import
+  `cmd_mox/platform.py` as the standard library `platform` module (upstream
+  #425). This standard CPython setting prevents the shadowing without patching
+  or wrapping CmdMox; it can be removed once #425 is fixed.
 
-No helpers were added or removed, no local CmdMox wrapper or workaround was
-introduced, and no production code changed. The test-support diff is three
-insertions and two deletions (net one line) across the two test modules. Full
-before-and-after snippets are in the
+No helpers were added or removed, no CmdMox wrapper, patch, private API use or
+reimplementation was introduced, and no production code changed. The `test`
+recipe's `PYTHONSAFEPATH=1` setting is an interpreter option mitigating
+upstream #425 and is documented under
+[Upstream findings and limitations](#upstream-findings-and-limitations). The
+test-support diff is three insertions and two deletions (net one line) across
+the two test modules. Full before-and-after snippets are in the
 [postmortem](postmortems/cmd-mox-v0-3-0-beta1-adoption.md#api-ergonomics).
 
 ## Verification evidence
@@ -267,6 +276,18 @@ make test
   The two CmdMox target modules passed all 27 tests, both unmodified on 0.3.0b1
   (27 passed in 6.17 s) and after the migration edits (27 passed in 5.29 s in
   the recorded targeted uv-gate run).
+- Supported Python floor: `pyproject.toml` declares
+  `requires-python = ">=3.12"`. Running `make test` with Python 3.12.13
+  (`UV_PYTHON` pointing at the CPython 3.12 interpreter) failed 9 of 323 tests
+  on 0.3.0b1 before the Makefile mitigation: the eight
+  `test_documented_workflow_cleans_temporary_files` parametrizations and
+  `test_cleanup_scope_for_empty_directory_value[commit]`, all with
+  `UnfulfilledExpectationError` (9 failed, 314 passed in 29.03 s). Baseline
+  0.2.0 passed 323 of 323 on the same interpreter (35.72 s). With the `test`
+  recipe's `PYTHONSAFEPATH=1`, 0.3.0b1 passed 323 of 323 on Python 3.12.13
+  (37.04 s). This is upstream issue
+  [#425](https://github.com/leynos/cmd-mox/issues/425); see
+  [Direct invocation caveat](#direct-invocation-caveat).
 - Repeated runs for stability: all interleaved and standalone runs of the
   target modules and full suite passed; no test failure was observed in the
   recorded Linux runs. Cross-platform flake rate was not measured; see the
@@ -297,22 +318,34 @@ This is a positive diagnostic improvement from the new server-side guard.
 
 ### Direct invocation caveat
 
-The supported repository gates pass. Invoking `.venv/bin/pytest` directly
-without `.venv/bin` on `PATH`, however, resolved the shim shebang
-`#!/usr/bin/env python3` to `/usr/bin/python3` 3.12.15. Under 0.3.0b1, the
-shim's module-scope `import uuid` then imported the stdlib `platform`, which
-was shadowed by `cmd_mox/platform.py`; 9 of 27 target tests failed with
-`UnfulfilledExpectationError`, while 0.2.0 passed all 27 under the same direct
-command. The uv-gate invocation used by `make test` places `.venv/bin` first on
-`PATH`, so it resolves Python 3.15.2 and passes 27 of 27.
+The supported repository gates pass under both the default Python 3.15.2
+environment and, with the Makefile mitigation, Python 3.12.13. The underlying
+upstream defect is still present. CmdMox 0.3.0b1's shim starts with a
+module-scope `import uuid` before its bootstrap removes the script directory
+from `sys.path`. When a symlinked shim runs under Python 3.12, stdlib `uuid`
+imports `platform`, which resolves to `cmd_mox/platform.py` and fails with
+`AttributeError: module 'platform' has no attribute 'system'`.
 
-This upstream defect is tracked in CmdMox issues
+- Default `make test` (Python 3.15.2 via the uv gate): 323 of 323 passed.
+- `make test` on Python 3.12.13 before the Makefile mitigation: 9 failed, 314
+  passed with `UnfulfilledExpectationError`; 0.2.0 passed 323 of 323 under the
+  same interpreter.
+- `make test` on Python 3.12.13 with the recipe's `PYTHONSAFEPATH=1`: 323 of
+  323 passed.
+- Invoking `.venv/bin/pytest` directly without `.venv/bin` on `PATH` resolved
+  the shim shebang `#!/usr/bin/env python3` to `/usr/bin/python3` 3.12.15 and
+  failed 9 of 27 target tests with `UnfulfilledExpectationError`, while 0.2.0
+  passed all 27 under the same direct command.
+
+The upstream defect is tracked in CmdMox issues
 [#425](https://github.com/leynos/cmd-mox/issues/425) and
 [#535](https://github.com/leynos/cmd-mox/issues/535), with the downstream
-reproduction linked in comments. No local workaround was added. The
-repository's documented test workflow is the Makefile gate sequence above;
-direct test invocation requires a `PATH` whose `python3` resolves to a usable
-interpreter.
+reproduction linked in comments. The `test` recipe's `PYTHONSAFEPATH=1` avoids
+the shadowing by keeping the shim script directory off `sys.path`; it does not
+patch or wrap CmdMox, and the repository does not weaken its tests. The
+documented workflow remains the Makefile gate sequence above. Direct test
+invocation requires `.venv/bin` first on `PATH`; on Python 3.12 it also requires
+`PYTHONSAFEPATH=1`.
 
 ## Performance summary
 
@@ -323,9 +356,11 @@ interleaved rounds, median shim latency rose from 90.11 ms on 0.2.0 to 144.95
 ms on 0.3.0b1 for a successful stub call (+54.84 ms, +61%), and from 88.17 ms
 to 144.68 ms for an error-path mock call. Controller lifecycle time rose from
 1.07 ms to 1.30 ms per cycle. Aggregate test-suite timings were dominated by
-shared-host variability and did not show a consistent direction; no memory
-increase was observed. The startup-regression investigation was raised upstream
-as [#538](https://github.com/leynos/cmd-mox/issues/538).
+shared-host variability and did not show a consistent direction. The
+`maxrss_kib` column in the raw pytest records is a cumulative `RUSAGE_CHILDREN`
+high-water mark, not per-run peak memory, so it does not support a memory
+comparison. The startup-regression investigation was raised upstream as
+[#538](https://github.com/leynos/cmd-mox/issues/538).
 
 ## Upstream findings and limitations
 
@@ -335,7 +370,9 @@ as [#538](https://github.com/leynos/cmd-mox/issues/538).
 - [#425](https://github.com/leynos/cmd-mox/issues/425) (existing, open):
   remove the `cmd_mox/platform.py` standard-library shadowing that breaks
   Python 3.12 shim bootstrap; downstream reproduction added in
-  [this comment](https://github.com/leynos/cmd-mox/issues/425#issuecomment-7827617531).
+  [this comment](https://github.com/leynos/cmd-mox/issues/425#issuecomment-7827617531)
+  and supported-gate `PYTHONSAFEPATH=1` evidence in
+  [this comment](https://github.com/leynos/cmd-mox/issues/425#issuecomment-7829017320).
 - [#535](https://github.com/leynos/cmd-mox/issues/535) (existing, open):
   document that a shim requires a usable `python3` on the caller's `PATH`;
   downstream confirmation added in
@@ -351,8 +388,10 @@ Known limitations of this adoption:
   release requires re-running the vendoring and verification procedure.
 - The shim startup regression is open upstream; the suite remains fast in
   aggregate, but per-shim cost is higher.
-- Direct test invocation with a `PATH` that resolves a system Python 3.12 can
-  fail before IPC due to issue #425; the supported Makefile/uv-gate path passes.
+- Python 3.12 shim bootstrap remains broken upstream (#425). The `make test`
+  recipe sets `PYTHONSAFEPATH=1` so the supported gate passes on Python 3.12;
+  direct `.venv/bin/pytest` on Python 3.12 also requires `PYTHONSAFEPATH=1` and
+  `.venv/bin` first on `PATH`.
 - Performance measurements cover Linux with Python 3.15.2 on a shared host.
   macOS, Windows and `pytest-xdist` execution were not measured.
 - The vendored guides are pinned to `v0.3.0-beta1` and must not be hand-edited.
