@@ -68,7 +68,7 @@ calls use captured output, `stdin=subprocess.DEVNULL`, and no shell unless the
 workload explicitly runs documented shell text.
 
 Alternate the two checkouts in every round, reversing the order between rounds:
-even-numbered rounds run baseline then candidate, odd-numbered rounds run
+odd-numbered rounds run baseline then candidate, even-numbered rounds run
 candidate then baseline. This is the `round`/`label` ordering recorded in the
 raw files.
 
