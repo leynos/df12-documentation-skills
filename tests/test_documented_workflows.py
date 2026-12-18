@@ -12,8 +12,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 if TYPE_CHECKING:
-    from cmd_mox import CmdMox
-    from cmd_mox.ipc import Invocation
+    from cmd_mox import CmdMox, Invocation
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 pytest_plugins = ("cmd_mox.pytest_plugin",)
@@ -164,6 +163,7 @@ def test_documented_workflow_cleans_temporary_files(
         capture_output=True,
         check=False,
         cwd=tmp_path,
+        stdin=subprocess.DEVNULL,
         text=True,
     )
 

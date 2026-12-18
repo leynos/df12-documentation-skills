@@ -247,6 +247,59 @@ These are the areas that remain unguarded.
 
 ______________________________________________________________________
 
+## CmdMox test doubles
+
+CmdMox supplies the command doubles used by
+`tests/test_documented_workflows.py` and
+`tests/test_temporary_file_cleanup.py`. The dependency is pinned as
+`cmd-mox==0.3.0b1` in [`pyproject.toml`](../pyproject.toml) and
+[`uv.lock`](../uv.lock). The vendored
+[CmdMox user's guide](cmd-mox-users-guide.md) and
+[v0.3.0 migration guide](cmd-mox-v0-3-0-migration-guide.md) are generated
+imports and must not be edited by hand. The
+[CmdMox adoption record](cmd-mox-adoption.md) records release and vendoring
+provenance, the migration-section assessment, real-process command
+classification and verification evidence. The
+[adoption postmortem](postmortems/cmd-mox-v0-3-0-beta1-adoption.md) records
+performance measurements and upstream findings.
+
+Use these conventions when adding or changing CmdMox tests:
+
+- Import public names from `cmd_mox`, for example
+  `from cmd_mox import CmdMox, Invocation`. Enable the plugin with the
+  documented `pytest_plugins = ("cmd_mox.pytest_plugin",)` setting. Do not
+  import `cmd_mox.controller`, `cmd_mox.command_runner`, `cmd_mox.expectations`
+  or `cmd_mox.ipc.server`.
+- Use the `cmd_mox` fixture with `@pytest.mark.cmd_mox(auto_lifecycle=False)`
+  when the test needs explicit `replay()` and `verify()` calls around
+  intermediate assertions, as the existing workflow and cleanup tests do.
+- Pass `stdin=subprocess.DEVNULL` to shell-running `subprocess.run` calls.
+  CmdMox 0.3 bounds shim stdin capture, so an inherited open input stream
+  otherwise delays a command and fails after the stdin timeout rather than
+  silently hanging.
+- Keep deliberately real-process tests for shell syntax, OS filesystem
+  cleanup, Makefile wiring, `git ls-files`, validator scripts and
+  `scripts/uv_gate.py`. Their justifications are recorded in the
+  [real-process command classification](cmd-mox-adoption.md#real-process-and-unmocked-command-classification).
+- Run tests through `make test` or ensure `.venv/bin` is first on `PATH`.
+  Direct `.venv/bin/pytest` with system Python 3.12 on `PATH` can hit the
+  upstream `cmd_mox/platform.py` shadowing issue (#425) before a shim reaches
+  IPC; the uv-gate path uses the environment's interpreter.
+
+Known upstream limitations during this adoption are the shim startup regression
+(#538), the Python 3.12 bootstrap failure (#425), the missing `python3` on
+`PATH` documentation (#535), and users' guide contradictions already tracked in
+issues #536 and #537. The repository pins the published wheel and adds no local
+CmdMox workaround.
+
+To refresh the guides, resolve the new release tag to its commit, check out
+that commit, and run `agent-helper-scripts/scripts/vendor_tagged_guides_cli.py`
+with the same `--map` arguments. Verify reproducibility in a second output
+directory and run the Markdown gates before committing. The full procedure is
+under [Refreshing the guides](cmd-mox-adoption.md#refreshing-the-guides).
+
+______________________________________________________________________
+
 ## Markdown linting
 
 The repository uses `markdownlint-cli2`, configured by

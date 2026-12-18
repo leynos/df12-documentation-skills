@@ -350,6 +350,12 @@ For the contract-aligned guidance in the terms-of-reference and
 technical-design skills, see the
 [v0.2.0 migration guide](v0-2-0-migration-guide.md).
 
+For the test dependency CmdMox, see the vendored
+[CmdMox user's guide](cmd-mox-users-guide.md), the
+[CmdMox v0.3.0 migration guide](cmd-mox-v0-3-0-migration-guide.md), the
+repository-owned [CmdMox adoption record](cmd-mox-adoption.md), and the
+[adoption postmortem](postmortems/cmd-mox-v0-3-0-beta1-adoption.md).
+
 ## Validation evidence
 
 Record validation commands in the pull request description after the review

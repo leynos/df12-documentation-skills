@@ -139,6 +139,13 @@ ______________________________________________________________________
   the workflow skills.
 - [Developers' Guide](docs/developers-guide.md) — validation gates and
   repository maintenance expectations.
+- [CmdMox adoption record](docs/cmd-mox-adoption.md) — release provenance,
+  migration scope and test conventions for the CmdMox dependency.
+- [CmdMox user's guide](docs/cmd-mox-users-guide.md) and [v0.3.0 migration
+  guide](docs/cmd-mox-v0-3-0-migration-guide.md) — vendored upstream
+  documentation for the pinned CmdMox release.
+- [CmdMox adoption postmortem](docs/postmortems/cmd-mox-v0-3-0-beta1-adoption.md)
+  — documentation, API and performance evaluation with upstream findings.
 
 ______________________________________________________________________
 
