@@ -17,14 +17,14 @@ ones only where the project pursues them.
 
 ## Impact at a glance
 
-| Priority    | Area             | What to do                                                                                             |
-| ----------- | ---------------- | ------------------------------------------------------------------------------------------------------ |
-| Required    | Obligations      | State the decision, failure, property, or external requirement each obligation serves.                 |
-| Required    | Prior art        | Research existing solutions and earlier attempts even when the project has no commercial aim.          |
-| Required    | ToR structure    | Replace the market-context section with existing solutions and prior art.                              |
-| Recommended | Controls         | Challenge proposed controls and gates that imitate another project without evidence of benefit.        |
-| Recommended | Success criteria | Record learning outcomes and include commercial measures only when the project pursues those outcomes. |
-| Optional    | Stakeholder map  | Use a stakeholder mapping table when it clarifies distinct concerns or decision rights.                |
+| Priority    | Area                         | What to do                                                                                                                             |
+| ----------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Required    | Obligations                  | State the decision, failure, property, or external requirement each obligation serves.                                                 |
+| Required    | Prior art                    | Research existing solutions and earlier attempts even when the project has no commercial aim.                                          |
+| Required    | Terms of reference structure | Replace the market-context section with existing solutions and prior art.                                                              |
+| Recommended | Controls                     | Challenge proposed controls and gates that imitate another project without evidence of benefit.                                        |
+| Recommended | Success criteria             | Record learning outcomes only when the project pursues them, and include commercial measures only when it pursues commercial outcomes. |
+| Optional    | Stakeholder map              | Use a stakeholder mapping table when it clarifies distinct concerns or decision rights.                                                |
 
 _Table 1: Obligations when moving from v0.2.0 to v0.3.0._
 
@@ -49,7 +49,8 @@ match the governance of the reference project.
 ### After
 
 ```text
-Record the approved decision in the ADR that already holds authority. Add an
+Record the approved decision in the architecture decision record (ADR) that
+already holds authority. Add an
 approval gate only where a decision or external requirement needs one.
 ```
 
