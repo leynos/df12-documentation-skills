@@ -67,6 +67,14 @@ an unrelated obligation. Link only to downstream items that exist. At the first
 handoff, name the receiving artefact and unresolved mapping instead of
 fabricating its future milestone IDs.
 
+## Challenge proposed obligations
+
+Distinguish a desired outcome from a prerequisite. For example, a maintainer
+may hope for three adopters. Unless an actual requirement makes adoption a
+gate, assess the integration against representative consumers and evaluate
+uptake separately. If an inherited gate looks unnecessary, surface the concern
+for resolution and preserve the requirement until its authority changes it.
+
 ## Stakeholder concerns and decision rights
 
 Extend the stakeholder mapping with the concern, question to answer, required

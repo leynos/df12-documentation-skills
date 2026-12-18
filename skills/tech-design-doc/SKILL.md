@@ -56,6 +56,14 @@ Read the following reference files as needed during the workflow:
    invariants, and combinatorial interaction surfaces are design-level
    decisions and must be treated as such.
 
+7. **General anti-cosplay rule.** For each proposed obligation, name the
+   decision it informs, failure it prevents or detects, property it
+   establishes, or external requirement it satisfies. Choose the least
+   burdensome effective mechanism for the project's actual participants and
+   practices. Never invent roles, approvals, commercial targets, or gates to
+   imitate another project. Preserve explicit requirements and engineering
+   rigour. Omit ceremony without requiring an exemption record.
+
 ## Contract with upstream and execution skills
 
 The terms of reference owns problem-space intent; this skill owns the design
@@ -144,10 +152,13 @@ evaluation criteria.
 
 Research targets (select those relevant to the design):
 
-- **Ecosystem survey.** What existing tools, libraries, frameworks, or
-  protocols occupy this space? What are their strengths, limitations, and
-  architectural choices? This prevents designing something that already exists
-  or repeating known mistakes.
+- **Existing solutions and prior art.** Follow up the terms of reference's
+  findings or investigate directly if none exist. Compare relevant mechanisms
+  in current tools, adjacent domains, and abandoned approaches. Which
+  trade-offs explain their results? What should the design reuse, adapt, avoid,
+  or test? Where independent implementation serves a learning goal, explain
+  what the comparison can teach. Assess competitors when competition affects
+  the choice.
 - **Standards and specifications.** Are there relevant RFCs, W3C specs,
   protocol definitions, or de facto standards?
 - **Academic and industry literature.** Are there research results,
@@ -486,8 +497,8 @@ from `df12-copy`.
 ## Anti-patterns to avoid
 
 - **The literature review.** A design document is not a survey paper.
-  Ecosystem context earns its place only if it informs a design decision. Cut
-  everything else.
+  Keep findings that inform a choice, expose a risk, or motivate an experiment.
+  Cut unrelated survey material.
 - **The feature catalogue.** Listing what the system does without
   explaining how, why, or what happens when it fails is a product brief, not a
   design document.

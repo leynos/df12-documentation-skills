@@ -1,0 +1,155 @@
+# Migration guide: v0.2.0 to v0.3.0
+
+_Moving `terms-of-reference-doc` and `tech-design-doc` toward proportionate
+obligations and broader prior-art research._
+
+______________________________________________________________________
+
+## Who should read this
+
+Read this if the `terms-of-reference-doc` or `tech-design-doc` skill is used
+from this repository, or the documents they produce are reviewed. Both skills
+now require every proposed obligation to state what it achieves, and both
+research current practice and prior art regardless of commercial intent. Terms
+of reference place existing solutions and prior art where market context
+appeared, and success criteria include learning outcomes alongside commercial
+ones only where the project pursues them.
+
+## Impact at a glance
+
+| Priority    | Area                         | What to do                                                                                                                             |
+| ----------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Required    | Obligations                  | State the decision, failure, property, or external requirement each obligation serves.                                                 |
+| Required    | Prior art                    | Research existing solutions and earlier attempts even when the project has no commercial aim.                                          |
+| Required    | Terms of reference structure | Replace the market-context section with existing solutions and prior art.                                                              |
+| Recommended | Controls                     | Challenge proposed controls and gates that imitate another project without evidence of benefit.                                        |
+| Recommended | Success criteria             | Record learning outcomes only when the project pursues them, and include commercial measures only when it pursues commercial outcomes. |
+| Optional    | Stakeholder map              | Use a stakeholder mapping table when it clarifies distinct concerns or decision rights.                                                |
+
+_Table 1: Obligations when moving from v0.2.0 to v0.3.0._
+
+## 1. State what each obligation achieves
+
+Both skills now carry a general anti-cosplay rule. For each proposed
+obligation, name the decision it informs, failure it prevents or detects,
+property it establishes, or external requirement it satisfies. Choose the least
+burdensome effective mechanism for the project's actual participants and
+practices. Never invent roles, approvals, commercial targets, or gates to
+imitate another project. Explicit requirements and engineering rigour remain in
+force, and ceremony that serves none of these purposes is omitted without an
+exemption record.
+
+### Before
+
+```text
+Add an architecture board approval gate and a weekly compliance digest to
+match the governance of the reference project.
+```
+
+### After
+
+```text
+Record the approved decision in the architecture decision record (ADR) that
+already holds authority. Add an
+approval gate only where a decision or external requirement needs one.
+```
+
+The
+[problem contract](../skills/terms-of-reference-doc/references/problem-contract.md)
+and the
+[architecture contract](../skills/tech-design-doc/references/architecture-contract.md)
+apply the rule to specific records. Distinguish a desired outcome from a
+prerequisite: unless a requirement makes adoption a gate, assess integration
+against representative consumers and evaluate uptake separately. Distinguish
+evidence of behaviour from proxies: exercise the invariant an ADR describes
+rather than digesting the ADR, and exercise the consumer boundary rather than
+counting adopters. Inherited controls that still apply remain mandatory; flag
+conflicts with their source for resolution.
+
+## 2. Broaden prior-art research
+
+Both skills investigate current practice, adjacent solutions, research,
+standards, and earlier attempts. In `terms-of-reference-doc`, the former
+"Market context" section is now "Existing solutions and prior art". Background
+asks what prompted the work, and an experiment states what it aims to discover
+even when an existing tool solves the practical job. Success criteria gain a
+learning category; commercial success applies only when the project pursues
+commercial outcomes.
+
+In `tech-design-doc`, research follows those findings or starts directly when
+none exist. Record which mechanism transfers, which assumption differs, and
+what needs testing. Retain findings that inform a choice, expose a risk, or
+motivate an experiment. Report the search scope and uncertainty when evidence
+is sparse; a limited search cannot establish novelty.
+
+### Before
+
+```text
+## 3. Market context
+
+No direct competitor exists. The product is better than manual spreadsheets.
+```
+
+### After
+
+```text
+## 3. Existing solutions and prior art
+
+Current practice relies on manual spreadsheets and a small script. The script
+handles single-writer queues well, but its ordering assumptions need testing
+for multiple writers.
+```
+
+## 3. Review document structure and prompts
+
+Terms-of-reference prompts no longer ask whether the work is commercially
+timely or what an imagined competitor would ship. They ask what prompted the
+work, what can be learned, how the job is handled today, and what would make
+the work worthwhile. A stakeholder mapping table is optional: use one when it
+clarifies distinct concerns or decision rights, and a short sentence when a
+single maintainer is involved.
+
+The shared
+[editing checklist](../skills/tech-design-doc/references/editing-checklist.md)
+applies the anti-cosplay rule to obligations the document creates. Remove a
+proposed gate that changes no decision, assurance, or required outcome;
+preserve sourced obligations and flag disputed ones.
+
+## What does not need to change
+
+- Existing documents whose obligations already name a decision, risk,
+  property, or sourced requirement need no rewrite.
+- Explicit requirements and mandated controls remain in force. Conflicts are
+  flagged to their source rather than removed by the author.
+- The ExecPlan contract and handoff mechanics are unchanged.
+- Source-API compatibility exclusions and every repository gate are unchanged.
+
+## Migration checklist
+
+- [ ] Name the purpose of each proposed obligation.
+- [ ] Challenge proposed controls against evidence of behaviour rather than
+  proxies.
+- [ ] Replace "Market context" with "Existing solutions and prior art".
+- [ ] Research prior art regardless of commercial intent and record what each
+  finding teaches.
+- [ ] Reframe background and success criteria for learning and non-commercial
+  projects.
+- [ ] Keep stakeholder mapping tables only where they clarify concerns or
+  decision rights.
+
+## Common errors and fixes
+
+- **Error:** a proposed gate or register exists only to imitate another
+  project's process.
+  - **Fix:** Name the decision, failure, property, or external requirement it
+    serves, or remove it. Preserve anything an explicit requirement mandates.
+- **Error:** prior-art research is skipped because the project is experimental
+  or non-commercial.
+  - **Fix:** Research current practice, adjacent solutions, and earlier
+    attempts anyway; record what the comparison can teach.
+- **Error:** a claimed deficiency rests on a claim that no prior art exists.
+  - **Fix:** Report the search scope and uncertainty instead. A limited search
+    does not establish novelty.
+- **Error:** an adoption target is used as an integration acceptance gate.
+  - **Fix:** Assess integration against representative consumers and evaluate
+    adoption separately unless a requirement makes it a gate.

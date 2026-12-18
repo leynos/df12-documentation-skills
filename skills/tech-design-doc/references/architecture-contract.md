@@ -102,6 +102,20 @@ and contract when relevant. Explain a custom implementation when an existing
 one appears to fit. Keep capability requirements separate from the selected
 library or service so that reuse does not smuggle in a new requirement.
 
+## Challenge proposed controls
+
+Ask what could fail without a proposed control and how the control would detect
+or prevent it. Check whether existing evidence already suffices.
+
+- To detect architectural drift, exercise the invariant the ADR describes.
+  A digest can detect edits to the ADR but cannot establish conformance.
+- To establish interoperability, exercise the relevant consumer boundary.
+  An adopter count measures uptake.
+- To preserve a real approval decision, link its authoritative record. Avoid
+  duplicating the decision in a parallel register.
+
+Retain mandated controls. Flag conflicts with their source for resolution.
+
 ## Verification shapes the design
 
 Plan implementation and verification together. Identify invariants over inputs,

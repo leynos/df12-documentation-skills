@@ -25,12 +25,9 @@ reference.
 - **Design context and motivation.** Why does this system exist? What
   external observations, research results, or operational pain points drive the
   design? Cite sources.
-- **Core business problem.** The problem in terms the reader's
-  organisation cares about.
-- **Prior art and ecosystem survey.** What exists already? What are its
-  strengths and limitations? This section earns its length only if it informs
-  design decisions. A survey that does not lead to a "therefore we chose X" is
-  a literature review and should be cut.
+- **Core problem.** State the job or research question in the reader's terms.
+- **Prior art and ecosystem survey.** Connect a relevant mechanism and its
+  limitations to a design choice, risk, or question the design will test.
 
 ### Scope and goals
 

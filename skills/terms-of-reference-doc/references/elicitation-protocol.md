@@ -8,8 +8,8 @@ Read this before Phase 2 (Elicitation).
 Elicitation extracts domain knowledge from the user's head and from their
 existing artefacts, then persists it in a form the rest of the project can
 build on. It is the part of the workflow that the user cannot delegate — only
-they know which segment of the market they are serving, what their non-goals
-are, and which assumptions they are willing to bet on.
+they know whom they want to serve, what their non-goals are, and which
+assumptions they are willing to bet on.
 
 The skill's job in elicitation is to ask sharp questions in the right order,
 challenge fuzzy answers, surface contradictions, and write down the results
@@ -58,7 +58,7 @@ Domain
           ├─ Goals
           │   └─ Success criteria
           └─ Non-goals
-Market context (parallel to user, sharpens the gap)
+Existing solutions and prior art (parallel to user, informs the problem)
 Stakeholders (after primary user; refines secondary/non-users)
 Constraints and assumptions (cross-cutting; revisited throughout)
 Open questions (residue; populated continuously)
@@ -75,9 +75,9 @@ conversation drifts.
 
 ### Background and motivation
 
-- "Why is this worth doing now and not five years ago?"
-- "What changed in the world — technically, commercially, legally —
-  that made this possible or necessary?"
+- "What prompted this project? What would the investigator like to learn or
+  accomplish?"
+- "Has anything changed that makes the work timely?"
 - "If this project did not exist, what would the user do instead?"
 - "Who, specifically, asked for this — or noticed the gap?"
 
@@ -98,20 +98,18 @@ When the user uses a domain term — "observability", "ETL", "reconciliation" �
 ask whether it appears in `docs/context.md`. If yes, confirm the definition. If
 no, ask the user to define it, and flag it for promotion to `context.md`.
 
-### Market context
+### Existing solutions and prior art
 
-- "Who else does this — even badly?"
-- "What is the current default the user uses for this job, including
-  manual processes and spreadsheets?"
-- "Where specifically does the current default fail?"
-- "Is the gap a capability gap, an ergonomics gap, a cost gap, or a
-  trust gap?"
-- "If a major competitor shipped exactly this product tomorrow, what
-  would the user choose between them?"
+Use the intake research to ask about unresolved points. For example:
 
-Warning sign: "there is nothing like this on the market." This is almost always
-wrong. Something occupies the space — a script, a spreadsheet, a meeting, a
-different product class. Ask harder.
+- "How is the job handled today, and what works well enough to keep?"
+- "Which earlier attempt or adjacent field has a lesson to offer?"
+- "If an existing library solves the job, what learning goal remains for a new
+  implementation?"
+- "Where users choose between competing offerings, what affects that choice?"
+
+Probe claims of uniqueness by asking what the search covered. Record gaps
+without assuming that the project needs a competitor or a market advantage.
 
 ### Users and stakeholders
 
@@ -182,7 +180,7 @@ lists comparable.
 - "Is that signal measurable, and if so, how?"
 - "What is the threshold above which you would call this a success?"
 - "What signal tells you the product is operationally sustainable?"
-- "What signal tells your sponsor or business this was worth doing?"
+- "What result would make the work worthwhile?"
 
 Warning sign: "users will be happy" or "we will know it when we see it." Push
 for a measurable signal, or record that the criterion is currently unmeasurable

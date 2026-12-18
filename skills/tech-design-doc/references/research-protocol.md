@@ -6,8 +6,8 @@ before Phase 1 (Research).
 ## Purpose of research in a design document
 
 Research serves the design, not the other way around. Every piece of research
-must connect to a design decision. If a finding does not inform a choice, it
-does not belong in the document.
+must inform a design choice, expose a risk, or motivate an experiment. If a
+finding does none of these, it does not belong in the document.
 
 Research answers three questions:
 
@@ -132,12 +132,13 @@ document, not a deliverable.
 
 ## Ecosystem survey depth
 
-The ecosystem survey should be thorough enough to answer:
+Focus on choices where external evidence could change the design. Check
+relevant dependency versions and contracts. Compare the operating conditions
+behind each result with those of the proposed system. For example, a queue that
+assumes one writer may offer useful batching but cannot by itself justify
+ordering guarantees across multiple writers.
 
-- "Why not use X instead?" for every plausible alternative
-- "How does X handle this problem?" for every design challenge with
-  known solutions
-- "What version of X is current?" for every technology dependency
-
-It should not attempt to be exhaustive. The goal is informed design decisions,
-not a market landscape report.
+Record which lesson transfers, which assumption needs testing, and how this
+affects reuse, adaptation, contribution upstream, or independent exploration.
+Cite the evidence. If little turns up, report the search scope and uncertainty.
+A limited search cannot establish novelty.

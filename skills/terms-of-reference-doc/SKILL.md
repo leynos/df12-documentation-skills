@@ -69,6 +69,14 @@ Read the following reference files as needed during the workflow:
    becomes a goal. The skill produces v1; subsequent revisions are expected and
    welcome.
 
+7. **General anti-cosplay rule.** For each proposed obligation, name the
+   decision it informs, failure it prevents or detects, property it
+   establishes, or external requirement it satisfies. Choose the least
+   burdensome effective mechanism for the project's actual participants and
+   practices. Never invent roles, approvals, commercial targets, or gates to
+   imitate another project. Preserve explicit requirements and engineering
+   rigour. Omit ceremony without requiring an exemption record.
+
 ## Contract with downstream skills
 
 Use stable IDs selectively for goals, hard constraints, success criteria,
@@ -132,6 +140,10 @@ reconstructing the terms of reference from existing solution-space artefacts is
 a legitimate exercise. Separate observed behaviour from approved intent;
 existing code is not proof that its requirements were ever accepted. Record
 mismatches as design gaps instead of retrofitting goals to justify the code.
+
+Look beyond the supplied material for relevant prior art (§3). Follow leads
+from existing research and check primary sources where available. Record source
+links and limits of the search. A sparse search result cannot establish novelty.
 
 Produce a working note that catalogues:
 
@@ -312,13 +324,10 @@ reverse.
 
 ### 1. Background and motivation
 
-Why does this work exist now? What changed in the world — technological,
-regulatory, commercial, organisational — that makes this worth doing? This is
-not the origin story of the product; it is the answer to "why not five years
-ago, and why not five years from now?"
-
-If the answer is "the founder thought it would be a good idea", acknowledge
-that honestly. A weak motivation is information.
+What prompted the work? Explain any material change in circumstances. Learning,
+experimentation, personal utility, enjoyment, and public benefit can each
+justify a project. For an experiment, state what the investigator wants to
+discover, even if an existing tool already solves the practical job.
 
 ### 2. Domain
 
@@ -334,19 +343,21 @@ Cross-reference `docs/context.md` for terminology. If `context.md` does not yet
 exist, this section is where the first cut of domain vocabulary appears — but
 flag it for promotion to `context.md`.
 
-### 3. Market context
+### 3. Existing solutions and prior art
 
-Where the product sits relative to others. Cover:
+Maintain an external focus regardless of commercial intent. Investigate the
+most relevant examples and explain what they teach about the problem.
 
-- Direct competitors, with named examples.
-- Adjacent products users may already use for related jobs.
-- The current default — including "do nothing" — that the product
-  competes against.
-- The gap the product addresses, framed as a specific deficiency in
-  the existing landscape rather than a generic "there's nothing like this."
+- How do people handle the job today, including workarounds or doing nothing?
+- Which tools, libraries, services, or adjacent fields face similar problems?
+- What do research, standards, discontinued efforts, and experience reports
+  reveal about previous successes, failures, and assumptions worth testing?
+- Where competition matters to the project, which alternatives do users weigh
+  and what differences affect their choice?
 
-A market context section that names no competitors is suspect. Something always
-occupies the space, even if it is a spreadsheet or manual process.
+Explain what remains worth doing or learning. Identify opportunities to reuse,
+contribute, collaborate, or explore independently. Pass promising mechanisms
+and unanswered technical questions to the design without prescribing a choice.
 
 ### 4. Users and stakeholders
 
@@ -368,10 +379,10 @@ Distinguish:
 - **Non-users.** People the product is explicitly not for. Naming them
   prevents scope drift.
 
-A stakeholder mapping table is often clearer than prose for this section. Use
-one. Include each material concern, the question the downstream design must
-answer, the evidence the stakeholder needs, and their decision rights. Do not
-assume that the person funding the work can approve every risk.
+Use a table when it clarifies distinct concerns or decision rights. For a
+single maintainer, a sentence may suffice. Include each material concern, the
+question for the design, the evidence needed, and who can decide. Do not assume
+that the person funding the work can approve every risk.
 
 ### 5. Job to be done
 
@@ -418,14 +429,16 @@ X should use Y."
 
 ### 7. Success criteria
 
-How will the team know the product is working? Distinguish:
+Which signals reflect the project's actual goals? Select those that apply:
 
 - **User-facing success.** Signals from users — adoption, retention,
   task completion, satisfaction — that indicate the job is being done.
 - **Operational success.** Signals from the system — uptime, latency,
   cost — that indicate the product is sustainable.
-- **Strategic success.** Signals from the sponsor or business — revenue,
-  market position, capability built — that indicate the work was worth doing.
+- **Learning.** What observation would answer the research question, even
+  if the experiment disproves the hypothesis?
+- **Commercial success.** Include revenue or market position only when the
+  project pursues those outcomes.
 
 Specific signals beat aspirational metrics. "Median time from `git clone` to
 first successful run is under five minutes" is a signal. "Users find it easy to
@@ -476,7 +489,7 @@ insufficiently interrogated. Most v0.1 documents will have several.
 
 ### Appendices
 
-- **Stakeholder mapping table** (if not placed in §4).
+- **Stakeholder mapping table** (if useful and absent from §4).
 - **References.** Sources cited in the document with URLs and access
   dates.
 - **Glossary pointer.** A note directing readers to `docs/context.md`
@@ -485,11 +498,10 @@ insufficiently interrogated. Most v0.1 documents will have several.
 
 ## Failure modes
 
-- **The user cannot articulate the problem.** The elicitation surfaces
-  that the project is being undertaken on instinct rather than on a defensible
-  problem statement. Do not paper over this. Record what the user *can* say,
-  mark the rest as open, and recommend an exploratory phase (user interviews,
-  market research, a discovery spike) before proceeding to design.
+- **The purpose remains unclear.** Record what the user can say and what
+  remains open. A learning question can justify a bounded experiment. If a
+  decision still depends on missing evidence, suggest the smallest useful
+  investigation and identify the decision it would inform.
 
 - **Existing artefacts contradict each other.** README says one thing,
   the founder's pitch deck says another. Surface the conflict, ask which is
@@ -508,10 +520,12 @@ insufficiently interrogated. Most v0.1 documents will have several.
   Acknowledge each item, capture it as a candidate for the tech design
   document, and return to problem-space questions.
 
-- **No prior art exists.** A genuinely greenfield project with no
-  existing artefacts is rare. When it does happen, the entire document is built
-  from elicitation; the workflow is the same, but Phase 0 produces an empty
-  catalogue. Phase 1's provisional sketch then consists entirely of `[OPEN]`
+- **No prior art exists.** A genuinely greenfield project with no internal
+  artefacts is rare. When it does happen, the document is built largely from
+  elicitation, but Phase 0 still records any relevant external sources. Treat
+  the prior-art catalogue as empty only when the search finds no relevant
+  sources; missing internal artefacts do not imply that none exist. With an
+  empty catalogue, Phase 1's provisional sketch consists entirely of `[OPEN]`
   items.
 
 - **The project is downstream of a decision already made.** Sometimes
@@ -605,8 +619,7 @@ apply both the editing checklist from `tech-design-doc` and the self-check from
 - Sentence-case headings.
 - 80-column paragraph wrapping, 120-column code wrapping.
 - Active voice unless the agent is genuinely unknown or irrelevant.
-- Tables for stakeholder mapping, comparison matrices, and any
-  structured data.
+- Use tables where they clarify comparisons or structured data.
 - Companion documents referenced by path, not by hyperlink alone.
 - One question per elicitation turn; persist progress after each
   resolution.
