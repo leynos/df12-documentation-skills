@@ -141,7 +141,7 @@ Paste the generated pull request list into the GitHub release body.
 ```text
 Use `release-notes` to compile a reader-facing narrative from the tagged
 source and distribution evidence. Post it to the existing release body only
-after explicit authorisation.
+after explicit authorization.
 ```
 
 ## What does not need to change
@@ -167,8 +167,11 @@ after explicit authorisation.
   projects.
 - [ ] Keep stakeholder mapping tables only where they clarify concerns or
   decision rights.
+
+## Optional adoption checklist
+
 - [ ] Use `release-notes` for GitHub release bodies and obtain explicit
-  authorisation before posting.
+  authorization before posting.
 
 ## Common errors and fixes
 
@@ -186,7 +189,9 @@ after explicit authorisation.
 - **Error:** an adoption target is used as an integration acceptance gate.
   - **Fix:** Assess integration against representative consumers and evaluate
     adoption separately unless a requirement makes it a gate.
-- **Error:** release notes are posted or a release is created, republished or
-  retagged without explicit authorisation.
+- **Error:** release notes are posted without explicit authorization, or a
+  release is created, republished or retagged.
   - **Fix:** Draft the narrative with `release-notes`, obtain an explicit
-    posting request, and update only the verified existing release body.
+    request before posting, and update only the verified existing release body.
+    Creating, republishing or retagging a release remains outside the skill
+    regardless of authorization.
