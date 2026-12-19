@@ -30,7 +30,10 @@ Use the skills as a sequence rather than isolated snippets:
 At release time — a separate cadence from per-branch work — use
 [`changelog`](../skills/changelog/SKILL.md) to curate `CHANGELOG.md` from the
 commits and pull requests in the release range, then commit the changelog edit
-before creating the git tag.
+before creating the git tag. Use
+[`release-notes`](../skills/release-notes/SKILL.md) to compile the
+reader-facing narrative and, when requested, post it to the existing GitHub
+release without changing publication state.
 
 This keeps the branch narrative consistent from local commit to pull request
 review, and from pull request to released changelog entry.
@@ -299,8 +302,8 @@ ______________________________________________________________________
 ## Release notes
 
 Use [`changelog`](../skills/changelog/SKILL.md) when cutting a new release,
-drafting release notes between two tags, promoting a prerelease to stable, or
-documenting a yanked release.
+curating changelog entries between two tags, promoting a prerelease to stable,
+or documenting a yanked release.
 
 The skill maintains `CHANGELOG.md` in the Common Changelog style: releases
 sorted latest-first by Semantic Versioning, ISO 8601 dates, four allowed
@@ -332,6 +335,23 @@ The skill explicitly rejects Conventional Commit prefixes inside entries,
 release has no real change content (initial release, stable promotion of a
 prerelease, fully yanked release), use a single-sentence italicized notice in
 place of the change groups.
+
+Use [`release-notes`](../skills/release-notes/SKILL.md) for the public-facing
+GitHub release body, a different artefact from the changelog. Compile the
+narrative from the release-tagged source, relevant comparison range,
+installation assets, and migration and verification evidence. Lead with what
+the release does for its users; group material changes by capability, show a
+worked example where appropriate, and explain upgrade requirements and current
+boundaries. Scale the narrative down for a small patch release. For an
+explicitly requested existing untagged draft release, use the agreed candidate
+commit as the source instead of a tag, and label the resulting notes
+provisional.
+
+Draft or review without writing to GitHub unless the request explicitly
+authorizes posting. When posting, verify the exact existing release, preserve
+its warnings and credits, update only its body, and read back the result. Do
+not create or move tags, create or publish releases, or alter release assets or
+metadata.
 
 ______________________________________________________________________
 
@@ -376,7 +396,8 @@ Each release that changes observable behaviour carries its own migration guide.
 For the contract-aligned guidance in the terms-of-reference and
 technical-design skills, see the
 [v0.2.0 migration guide](v0-2-0-migration-guide.md). For the proportionate
-obligations and broader prior-art research in the same skills, see the
+obligations and broader prior-art research in the same skills, and the new
+[`release-notes`](../skills/release-notes/SKILL.md) skill, see the
 [v0.3.0 migration guide](v0-3-0-migration-guide.md).
 
 ## Validation evidence

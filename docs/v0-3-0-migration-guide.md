@@ -1,19 +1,22 @@
 # Migration guide: v0.2.0 to v0.3.0
 
 _Moving `terms-of-reference-doc` and `tech-design-doc` toward proportionate
-obligations and broader prior-art research._
+obligations and broader prior-art research, and adding `release-notes` for
+reader-facing GitHub release bodies._
 
 ______________________________________________________________________
 
 ## Who should read this
 
-Read this if the `terms-of-reference-doc` or `tech-design-doc` skill is used
-from this repository, or the documents they produce are reviewed. Both skills
-now require every proposed obligation to state what it achieves, and both
-research current practice and prior art regardless of commercial intent. Terms
-of reference place existing solutions and prior art where market context
-appeared, and success criteria include learning outcomes alongside commercial
-ones only where the project pursues them.
+Read this if the `terms-of-reference-doc`, `tech-design-doc` or `release-notes`
+skill is used from this repository, or the documents they produce are reviewed.
+The two design skills now require every proposed obligation to state what it
+achieves, and both research current practice and prior art regardless of
+commercial intent. Terms of reference place existing solutions and prior art
+where market context appeared, and success criteria include learning outcomes
+alongside commercial ones only where the project pursues them. `release-notes`
+compiles the reader-facing release body and can update an existing GitHub
+release body when explicitly requested.
 
 ## Impact at a glance
 
@@ -25,6 +28,7 @@ ones only where the project pursues them.
 | Recommended | Controls                     | Challenge proposed controls and gates that imitate another project without evidence of benefit.                                        |
 | Recommended | Success criteria             | Record learning outcomes only when the project pursues them, and include commercial measures only when it pursues commercial outcomes. |
 | Optional    | Stakeholder map              | Use a stakeholder mapping table when it clarifies distinct concerns or decision rights.                                                |
+| Optional    | Release notes                | Use `release-notes` for reader-facing GitHub release bodies, separate from `changelog` curation.                                       |
 
 _Table 1: Obligations when moving from v0.2.0 to v0.3.0._
 
@@ -115,6 +119,31 @@ applies the anti-cosplay rule to obligations the document creates. Remove a
 proposed gate that changes no decision, assurance, or required outcome;
 preserve sourced obligations and flag disputed ones.
 
+## 4. Use `release-notes` for GitHub release bodies
+
+[`release-notes`](../skills/release-notes/SKILL.md) compiles a reader-facing
+narrative from the release-tagged source, the relevant comparison range,
+distribution evidence and migration guidance. Use `changelog` for the curated
+`CHANGELOG.md` entries; use `release-notes` for the public GitHub release body.
+Drafting or reviewing notes does not modify GitHub. Posting requires an
+explicit request and updates only the body of the existing verified release;
+creating releases, moving tags, changing publication state or altering assets
+remains outside the skill.
+
+### Before
+
+```text
+Paste the generated pull request list into the GitHub release body.
+```
+
+### After
+
+```text
+Use `release-notes` to compile a reader-facing narrative from the tagged
+source and distribution evidence. Post it to the existing release body only
+after explicit authorization.
+```
+
 ## What does not need to change
 
 - Existing documents whose obligations already name a decision, risk,
@@ -123,6 +152,8 @@ preserve sourced obligations and flag disputed ones.
   flagged to their source rather than removed by the author.
 - The ExecPlan contract and handoff mechanics are unchanged.
 - Source-API compatibility exclusions and every repository gate are unchanged.
+- `changelog` remains the workflow for `CHANGELOG.md`; `release-notes` is
+  additive and does not replace it.
 
 ## Migration checklist
 
@@ -136,6 +167,11 @@ preserve sourced obligations and flag disputed ones.
   projects.
 - [ ] Keep stakeholder mapping tables only where they clarify concerns or
   decision rights.
+
+## Optional adoption checklist
+
+- [ ] Use `release-notes` for GitHub release bodies and obtain explicit
+  authorization before posting.
 
 ## Common errors and fixes
 
@@ -153,3 +189,9 @@ preserve sourced obligations and flag disputed ones.
 - **Error:** an adoption target is used as an integration acceptance gate.
   - **Fix:** Assess integration against representative consumers and evaluate
     adoption separately unless a requirement makes it a gate.
+- **Error:** release notes are posted without explicit authorization, or a
+  release is created, republished or retagged.
+  - **Fix:** Draft the narrative with `release-notes`, obtain an explicit
+    request before posting, and update only the verified existing release body.
+    Creating, republishing or retagging a release remains outside the skill
+    regardless of authorization.
