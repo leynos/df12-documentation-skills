@@ -5,8 +5,8 @@ workflows.*
 
 This repository packages small, focused skills that make documentation work
 repeatable: commit messages, pull request descriptions, README files, technical
-terms of reference, design documents, roadmaps, df12 copy and en-GB Oxford
-English.
+terms of reference, design documents, roadmaps, release notes, df12 copy, and
+en-GB Oxford English.
 
 ______________________________________________________________________
 
@@ -16,8 +16,8 @@ Documentation quality depends on repeatable judgement. These skills collect the
 house rules in a form Codex can load at the right moment:
 
 - **Consistent workflow artefacts**: Commit messages, draft pull requests,
-  README files, terms of reference, roadmaps, and design documents follow
-  durable structures.
+  README files, terms of reference, roadmaps, design documents, and release
+  notes follow durable structures.
 - **df12 voice in one place**: Public-facing prose can use the same compressed,
   precise, dry, grounded and playful register across projects.
 - **British Oxford spelling by default**: The language rule is explicit, so
@@ -101,6 +101,11 @@ ______________________________________________________________________
 - [`pr-creation`](skills/pr-creation/SKILL.md) creates draft pull requests with
   branch-wide descriptions, issue and roadmap references, execplan links, and
   reviewer entrypoints.
+- [`release-notes`](skills/release-notes/SKILL.md) compiles evidence-led release
+  narratives from the tagged source, migration guidance, and distribution
+  evidence, then updates an existing GitHub release body when requested. It
+  includes a
+  [Netsuke v0.1.0 exemplar](skills/release-notes/references/netsuke-v0.1.0.md).
 - [`roadmap-doc`](skills/roadmap-doc/SKILL.md) turns design documents,
   Requests for Comments (RFCs) and Architectural Decision Records (ADRs) into
   outcome-oriented roadmaps, using
