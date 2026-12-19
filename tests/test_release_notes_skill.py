@@ -1,25 +1,36 @@
 """Contract: release-notes guards release boundaries and posting changes.
 
 The ``release-notes`` skill is agent-facing Markdown guidance with no
-executable implementation, so these tests check its contract text rather than
-running a posting workflow: they assert the explicit posting authorization
-gate, body-only scope, pre-write re-fetch and concurrency guard, read-back and
-reporting requirements, and release-boundary rules. Wording checks cover the
-contract text only; they do not prove that an agent will obey it at runtime.
+executable implementation, so its clause checks cover the contract text only
+and do not prove that an agent will obey it at runtime. They assert the
+explicit posting authorization gate, body-only scope, pre-write re-fetch and
+concurrency guard, read-back and reporting requirements, and release-boundary
+rules.
 
-The CLI fallback example is also inspected structurally: it must read the
-verified release before writing, patch only ``body`` from the validated file,
-and read the release back afterwards. Parametrized mutation cases remove or
-invert each guarded clause so a missing rule fails the suite.
+The CLI fallback example is also inspected structurally and executed under a
+``cmd_mox`` stub for ``gh``: it must read the verified release before writing,
+patch only ``body`` from the validated file, and read the release back
+afterwards. Parametrized mutation cases remove or invert each guarded clause
+so a missing rule fails the suite, and behavioural mutations confirm the CLI
+checks fail when a read is missing, a patch field is added, or the read-back
+is absent.
 """
 
 from __future__ import annotations
 
 import dataclasses as dc
+import os
 import re
+import shlex
+import shutil
+import subprocess
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from cmd_mox import CmdMox, Invocation
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_PATH = ROOT / "skills" / "release-notes" / "SKILL.md"
@@ -27,6 +38,16 @@ BOUNDARY_SECTION = "1. Establish the release boundary"
 POSTING_SECTION = "6. Post to an existing release"
 READ_COMMAND = 'gh api "repos/$repo/releases/$release_id"'
 PATCH_PREFIX = 'gh api --method PATCH "repos/$repo/releases/$release_id"'
+_EXPECTED_READ_ARGS = ("api", "repos/leynos/example/releases/123")
+_EXPECTED_PATCH_ARGS = (
+    "api",
+    "--method",
+    "PATCH",
+    "repos/leynos/example/releases/123",
+)
+_FIELD_OPTIONS = frozenset({"-f", "-F", "--field", "--raw-field"})
+_LONG_FIELD_PREFIXES = ("--field=", "--raw-field=")
+pytest_plugins = ("cmd_mox.pytest_plugin",)
 
 
 @dc.dataclass(frozen=True)
@@ -279,6 +300,38 @@ _BASH_FENCE = re.compile(r"```bash\n(?P<code>.*?)```", re.DOTALL)
 _FORBIDDEN_CLI_TOKENS = ("latest", "--method POST", "--method DELETE")
 
 
+@dc.dataclass(frozen=True)
+class _CliMutation:
+    """Describe one behavioural CLI mutation and its expected violation."""
+
+    name: str
+    kind: str
+    calls: int
+    expected: str
+
+
+_CLI_MUTATIONS: tuple[_CliMutation, ...] = (
+    _CliMutation(
+        name="missing-pre-write-read",
+        kind="missing-pre-write-read",
+        calls=2,
+        expected="missing-pre-write-read",
+    ),
+    _CliMutation(
+        name="missing-read-back",
+        kind="missing-read-back",
+        calls=2,
+        expected="missing-read-back",
+    ),
+    _CliMutation(
+        name="extra-patch-field",
+        kind="extra-patch-field",
+        calls=3,
+        expected="patch-must-set-only-body-from-file",
+    ),
+)
+
+
 def _skill_text() -> str:
     """Return the shipped release-notes skill text."""
     return SKILL_PATH.read_text(encoding="utf-8")
@@ -360,10 +413,34 @@ def _sequence_problems(commands: tuple[str, ...]) -> list[str]:
     return problems
 
 
+def _field_values(tokens: list[str]) -> list[str]:
+    """Return the field option values from parsed gh api arguments."""
+    values: list[str] = []
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if token in _FIELD_OPTIONS:
+            if index + 1 < len(tokens):
+                values.append(tokens[index + 1])
+            else:
+                values.append("")
+            index += 2
+            continue
+        if token.startswith(_LONG_FIELD_PREFIXES):
+            values.append(token.split("=", 1)[1])
+        elif len(token) > 2 and token[:2] in {"-f", "-F"}:
+            values.append(token[2:])
+        index += 1
+    return values
+
+
 def _field_problems(patch_command: str) -> list[str]:
     """Return problems with the fields set by the patch command."""
-    fields = re.findall(r'(?:-f|-F)\s+"([^"]+)"', patch_command)
-    if fields != ["body=@$notes_file"]:
+    try:
+        tokens = shlex.split(patch_command)
+    except ValueError:
+        return ["patch-command-unparseable"]
+    if _field_values(tokens) != ["body=@$notes_file"]:
         return ["patch-must-set-only-body-from-file"]
     return []
 
@@ -383,9 +460,126 @@ def _cli_problems(raw: str) -> list[str]:
     return problems
 
 
+def _run_posting_cli(
+    tmp_path: Path, code: str, notes_file: Path
+) -> subprocess.CompletedProcess[str]:
+    """Execute the posting CLI block with release variables set."""
+    shell = shutil.which("sh")
+    assert shell is not None, "a POSIX shell is required to run the posting CLI"
+    env = os.environ.copy()
+    env.update({
+        "repo": "leynos/example",
+        "release_id": "123",
+        "notes_file": str(notes_file),
+    })
+    return subprocess.run(
+        [shell, "-ec", code],
+        capture_output=True,
+        check=False,
+        cwd=tmp_path,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        text=True,
+    )
+
+
+def _is_expected_patch(command: tuple[str, ...], notes_file: Path) -> bool:
+    """Return whether a gh invocation is the expected body-only patch."""
+    return command[:4] == _EXPECTED_PATCH_ARGS and command[4:] == (
+        "-F",
+        f"body=@{notes_file}",
+    )
+
+
+def _first_read_problems(commands: list[tuple[str, ...]]) -> list[str]:
+    """Return a problem when the first call is not the release read."""
+    if commands and commands[0] == _EXPECTED_READ_ARGS:
+        return []
+    return ["missing-pre-write-read"]
+
+
+def _patch_problems(commands: list[tuple[str, ...]], notes_file: Path) -> list[str]:
+    """Return target or field problems for the patch call."""
+    if len(commands) < 2 or commands[1][:4] != _EXPECTED_PATCH_ARGS:
+        return ["wrong-patch-target-or-method"]
+    if not _is_expected_patch(commands[1], notes_file):
+        return ["patch-must-set-only-body-from-file"]
+    return []
+
+
+def _read_back_problems(commands: list[tuple[str, ...]]) -> list[str]:
+    """Return a problem when the final call is not the release read."""
+    if len(commands) >= 3 and commands[2] == _EXPECTED_READ_ARGS:
+        return []
+    return ["missing-read-back"]
+
+
+def _invocation_problems(invocations: list[Invocation], notes_file: Path) -> list[str]:
+    """Return ordering, targeting, field, or read-back violations."""
+    commands = [tuple(invocation.args) for invocation in invocations]
+    return (
+        _first_read_problems(commands)
+        + _patch_problems(commands, notes_file)
+        + _read_back_problems(commands)
+    )
+
+
+def _empty_gh_response(_invocation: Invocation) -> tuple[str, str, int]:
+    """Return an empty successful response from the stubbed gh CLI."""
+    return "{}", "", 0
+
+
+def _posting_cli_mutation(raw: str, source: str, replacement: str) -> str:
+    """Replace part of a CLI block and confirm the mutation matched."""
+    mutated = raw.replace(source, replacement, 1)
+    assert mutated != raw, f"CLI mutation did not match: {source!r}"
+    return mutated
+
+
+def _reorder_patch_before_read(raw: str) -> str:
+    """Move the PATCH before the first read while keeping three commands."""
+    first_read = f"{READ_COMMAND}\n"
+    comment = "# After the identity, evidence, and concurrency checks above:\n"
+    patch = f'{PATCH_PREFIX} \\\n  -F "body=@$notes_file"\n'
+    original = f"{first_read}{comment}{patch}{first_read}"
+    reordered = f"{comment}{patch}{first_read}{first_read}"
+    return _posting_cli_mutation(raw, original, reordered)
+
+
+def _mutated_cli_code(code: str, kind: str) -> str:
+    """Return the requested behavioural mutation of the CLI block."""
+    if kind == "missing-pre-write-read":
+        return _posting_cli_mutation(code, f"{READ_COMMAND}\n", "")
+    if kind == "missing-read-back":
+        before, separator, after = code.rpartition(f"{READ_COMMAND}\n")
+        assert separator, "documented CLI block must contain the read-back call"
+        return before + after
+    return _posting_cli_mutation(
+        code,
+        '-F "body=@$notes_file"',
+        '-F "body=@$notes_file" -F draft=false',
+    )
+
+
+def _execute_posting_cli(
+    tmp_path: Path, code: str, cmd_mox: CmdMox, calls: int
+) -> tuple[list[Invocation], Path]:
+    """Run the posting CLI block against a counted gh stub."""
+    gh = cmd_mox.mock("gh").runs(_empty_gh_response)
+    gh.times(calls)
+    cmd_mox.replay()
+    notes_file = tmp_path / "notes.md"
+    notes_file.write_text("# Release notes\n", encoding="utf-8")
+    result = _run_posting_cli(tmp_path, code, notes_file)
+    cmd_mox.verify()
+    assert result.returncode == 0, "posting CLI block must exit successfully"
+    return gh.invocations, notes_file
+
+
 def test_release_notes_rules_are_present() -> None:
     """The skill states every guarded posting and boundary clause."""
-    assert _missing_rules(_skill_text()) == []
+    missing = _missing_rules(_skill_text())
+    assert missing == [], f"missing release-notes clauses: {missing}"
 
 
 @pytest.mark.parametrize("rule", _RULES, ids=lambda rule: rule.rule)
@@ -393,43 +587,126 @@ def test_removed_rule_is_detected(rule: _Rule) -> None:
     """Removing a guarded clause makes the contract check fail."""
     mutated = _mutate(_skill_text(), rule.text, "")
 
-    assert rule.rule in _missing_rules(mutated)
+    assert rule.rule in _missing_rules(mutated), (
+        f"removed clause was not detected: {rule.rule}"
+    )
 
 
 @pytest.mark.parametrize("rule", _INVERTIBLE_RULES, ids=lambda rule: rule.rule)
 def test_inverted_rule_is_detected(rule: _Rule) -> None:
     """Inverting a guarded clause makes the contract check fail."""
-    assert rule.inversion is not None
+    assert rule.inversion is not None, f"missing inversion for {rule.rule}"
     mutated = _mutate(_skill_text(), rule.text, rule.inversion)
 
-    assert rule.rule in _missing_rules(mutated)
+    assert rule.rule in _missing_rules(mutated), (
+        f"inverted clause was not detected: {rule.rule}"
+    )
 
 
-def test_posting_cli_example_is_body_only_and_reads_around_the_patch() -> None:
+def test_documented_cli_example_is_body_only_and_reads_around_the_patch() -> None:
     """The CLI example reads, patches only the body, and reads back."""
-    assert _cli_problems(_skill_text()) == []
+    problems = _cli_problems(_skill_text())
+    assert problems == [], f"documented CLI example violations: {problems}"
 
 
-def test_cli_extra_release_field_is_detected() -> None:
-    """Adding a non-body field to the patch command fails the check."""
+@pytest.mark.parametrize(
+    "extra",
+    [
+        '-F "draft=false"',
+        "-f draft=false",
+        "-F draft=false",
+        "--field draft=false",
+        "--raw-field draft=false",
+        "--field=draft=false",
+    ],
+    ids=[
+        "short-F-quoted",
+        "short-f-unquoted",
+        "short-F-unquoted",
+        "long-field",
+        "long-raw-field",
+        "long-field-equals",
+    ],
+)
+def test_cli_extra_release_field_is_detected(extra: str) -> None:
+    """Adding any extra field option to the patch command fails the check."""
+    raw = _skill_text()
     source = '-F "body=@$notes_file"'
-    mutated = _skill_text().replace(source, f'{source} -F "draft=false"', 1)
-
-    assert mutated != _skill_text()
-    assert "patch-must-set-only-body-from-file" in _cli_problems(mutated)
-
-
-def test_cli_missing_read_back_is_detected() -> None:
-    """Removing the read-back call fails the CLI ordering check."""
-    mutated = _skill_text().replace(f"{READ_COMMAND}\n```", "```", 1)
-
-    assert mutated != _skill_text()
-    assert _cli_problems(mutated) != []
+    mutated = raw.replace(source, f"{source} {extra}", 1)
+    assert mutated != raw, f"mutation did not change skill text: {extra!r}"
+    problems = _cli_problems(mutated)
+    assert "patch-must-set-only-body-from-file" in problems, (
+        f"extra field {extra!r} was not detected: {problems}"
+    )
 
 
-def test_cli_missing_pre_write_read_is_detected() -> None:
-    """Removing the pre-write read fails the CLI ordering check."""
-    mutated = _skill_text().replace(f"{READ_COMMAND}\n# After", "# After", 1)
+def test_cli_replaced_pre_write_read_is_detected() -> None:
+    """Replacing the pre-write read keeps three commands and is detected."""
+    mutated = _posting_cli_mutation(
+        _skill_text(),
+        f"{READ_COMMAND}\n# After",
+        'gh api "repos/$repo/tags"\n# After',
+    )
+    problems = _cli_problems(mutated)
+    assert "missing-pre-write-read" in problems, (
+        f"replaced pre-write read was not detected: {problems}"
+    )
 
-    assert mutated != _skill_text()
-    assert _cli_problems(mutated) != []
+
+def test_cli_reordered_patch_before_read_is_detected() -> None:
+    """Moving the PATCH before the first read keeps three commands."""
+    mutated = _reorder_patch_before_read(_skill_text())
+    problems = _cli_problems(mutated)
+    assert "missing-pre-write-read" in problems, (
+        f"reordered pre-write read was not detected: {problems}"
+    )
+    assert "wrong-patch-target-or-method" in problems, (
+        f"reordered patch target was not detected: {problems}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("source", "replacement"),
+    [
+        (f"{READ_COMMAND}\n```", "```"),
+        (f"{READ_COMMAND}\n# After", "# After"),
+    ],
+    ids=["missing-read-back", "missing-pre-write-read"],
+)
+def test_cli_deleted_command_hits_count_guard(source: str, replacement: str) -> None:
+    """Removing a read call with the block hits the command-count guard."""
+    mutated = _posting_cli_mutation(_skill_text(), source, replacement)
+    problems = _cli_problems(mutated)
+    assert problems == ["expected-three-commands:2"], (
+        f"deleted read must hit the count guard: {problems}"
+    )
+
+
+@pytest.mark.cmd_mox(auto_lifecycle=False)
+def test_posting_cli_example_executes_read_patch_read(
+    tmp_path: Path, cmd_mox: CmdMox
+) -> None:
+    """Execute the documented CLI block and verify read, body PATCH, read-back."""
+    code = _posting_cli_code(_skill_text())
+    assert code is not None, "posting section must contain one Bash block"
+    invocations, notes_file = _execute_posting_cli(tmp_path, code, cmd_mox, 3)
+    problems = _invocation_problems(invocations, notes_file)
+    assert problems == [], f"posting CLI contract violations: {problems}"
+
+
+@pytest.mark.cmd_mox(auto_lifecycle=False)
+@pytest.mark.parametrize("mutation", _CLI_MUTATIONS, ids=lambda mutation: mutation.name)
+def test_posting_cli_mutation_is_detected(
+    tmp_path: Path, cmd_mox: CmdMox, mutation: _CliMutation
+) -> None:
+    """Executing each mutated CLI block reports its expected violation."""
+    code = _posting_cli_code(_skill_text())
+    assert code is not None, "posting section must contain one Bash block"
+    mutated = _mutated_cli_code(code, mutation.kind)
+    invocations, notes_file = _execute_posting_cli(
+        tmp_path, mutated, cmd_mox, mutation.calls
+    )
+    problems = _invocation_problems(invocations, notes_file)
+    assert mutation.expected in problems, (
+        f"{mutation.name} was not detected: {problems}"
+    )
