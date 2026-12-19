@@ -28,6 +28,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from hypothesis import example, given, settings
+from hypothesis import strategies as st
 
 if TYPE_CHECKING:
     from cmd_mox import CmdMox, Invocation
@@ -330,6 +332,40 @@ _CLI_MUTATIONS: tuple[_CliMutation, ...] = (
         expected="patch-must-set-only-body-from-file",
     ),
 )
+_PATCH_COMMAND = f'{PATCH_PREFIX} -F "body=@$notes_file"'
+_SEQUENCE_CHOICES = (
+    ("read", READ_COMMAND),
+    ("patch", _PATCH_COMMAND),
+    ("other-read", 'gh api "repos/$repo/tags"'),
+    ("other-patch", 'gh api --method PATCH "repos/$repo/tags"'),
+    ("post", 'gh api --method POST "repos/$repo/releases/$release_id"'),
+)
+_FIELD_FORMS = (
+    ("separate", "-f"),
+    ("separate", "-F"),
+    ("separate", "--field"),
+    ("separate", "--raw-field"),
+    ("equals", "--field="),
+    ("equals", "--raw-field="),
+    ("attached", "-f"),
+    ("attached", "-F"),
+)
+_FIELD_VALUES = (
+    "body=@$notes_file",
+    "draft=false",
+    "name=Other",
+    "custom=value with space",
+)
+_QUOTING_STYLES = ("bare", "single", "double")
+
+
+@dc.dataclass(frozen=True)
+class _FieldItem:
+    """Describe one gh api field option for property generation."""
+
+    form: tuple[str, str]
+    value: str
+    quoting: str
 
 
 def _skill_text() -> str:
@@ -546,6 +582,25 @@ def _reorder_patch_before_read(raw: str) -> str:
     return _posting_cli_mutation(raw, original, reordered)
 
 
+def _quote_word(word: str, quoting: str) -> str:
+    """Render one shell word with the requested quoting style."""
+    if quoting == "single":
+        return f"'{word}'"
+    if quoting == "double":
+        return f'"{word}"'
+    if any(character.isspace() for character in word):
+        return shlex.quote(word)
+    return word
+
+
+def _render_field_option(form: tuple[str, str], value: str, quoting: str) -> str:
+    """Render one gh api field option in its requested spelling."""
+    mode, option = form
+    if mode == "separate":
+        return f"{_quote_word(option, quoting)} {_quote_word(value, quoting)}"
+    return _quote_word(f"{option}{value}", quoting)
+
+
 def _mutated_cli_code(code: str, kind: str) -> str:
     """Return the requested behavioural mutation of the CLI block."""
     if kind == "missing-pre-write-read":
@@ -709,4 +764,51 @@ def test_posting_cli_mutation_is_detected(
     problems = _invocation_problems(invocations, notes_file)
     assert mutation.expected in problems, (
         f"{mutation.name} was not detected: {problems}"
+    )
+
+
+@given(
+    items=st.lists(
+        st.builds(
+            _FieldItem,
+            form=st.sampled_from(_FIELD_FORMS),
+            value=st.sampled_from(_FIELD_VALUES),
+            quoting=st.sampled_from(_QUOTING_STYLES),
+        ),
+        max_size=4,
+    )
+)
+@settings(max_examples=100, deadline=None)
+@example(items=[_FieldItem(("separate", "-F"), "body=@$notes_file", "double")])
+@example(items=[])
+def test_field_problems_accept_only_the_body_field(items: list[_FieldItem]) -> None:
+    """The field parser accepts exactly one body field and rejects anything else."""
+    options = [
+        _render_field_option(item.form, item.value, item.quoting) for item in items
+    ]
+    command = " ".join([
+        "gh",
+        "api",
+        "--method",
+        "PATCH",
+        "repos/$repo/releases/$release_id",
+        *options,
+    ])
+    accepted = [item.value for item in items] == ["body=@$notes_file"]
+    expected = [] if accepted else ["patch-must-set-only-body-from-file"]
+    problems = _field_problems(command)
+    assert problems == expected, f"field parser mismatch for {command!r}: {problems}"
+
+
+@given(sequence=st.lists(st.sampled_from(_SEQUENCE_CHOICES), min_size=3, max_size=3))
+@settings(max_examples=100, deadline=None)
+def test_sequence_problems_accept_only_read_patch_read(
+    sequence: list[tuple[str, str]],
+) -> None:
+    """The sequence checker accepts only read, release PATCH, read."""
+    names = [name for name, _ in sequence]
+    commands = tuple(command for _, command in sequence)
+    problems = _sequence_problems(commands)
+    assert (problems == []) == (names == ["read", "patch", "read"]), (
+        f"sequence checker mismatch for {names!r}: {problems}"
     )
