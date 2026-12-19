@@ -276,6 +276,7 @@ _RULES: tuple[_Rule, ...] = (
 
 _INVERTIBLE_RULES = tuple(rule for rule in _RULES if rule.inversion is not None)
 _BASH_FENCE = re.compile(r"```bash\n(?P<code>.*?)```", re.DOTALL)
+_FORBIDDEN_CLI_TOKENS = ("latest", "--method POST", "--method DELETE")
 
 
 def _skill_text() -> str:
@@ -338,16 +339,17 @@ def _logical_commands(code: str) -> tuple[str, ...]:
     return tuple(commands)
 
 
-def _cli_problems(raw: str) -> list[str]:
-    """Return contract violations in the posting Bash example."""
+def _posting_cli_code(raw: str) -> str | None:
+    """Return the posting section's single Bash example, if present."""
     section = _raw_section(raw, POSTING_SECTION)
     matches = list(_BASH_FENCE.finditer(section))
     if len(matches) != 1:
-        return ["expected-one-bash-block"]
-    code = matches[0].group("code")
-    commands = _logical_commands(code)
-    if len(commands) != 3:
-        return [f"expected-three-commands:{len(commands)}"]
+        return None
+    return matches[0].group("code")
+
+
+def _sequence_problems(commands: tuple[str, ...]) -> list[str]:
+    """Return command order and patch target violations."""
     problems: list[str] = []
     if commands[0] != READ_COMMAND:
         problems.append("missing-pre-write-read")
@@ -355,11 +357,28 @@ def _cli_problems(raw: str) -> list[str]:
         problems.append("wrong-patch-target-or-method")
     if commands[2] != READ_COMMAND:
         problems.append("missing-read-back")
-    fields = re.findall(r'(?:-f|-F)\s+"([^"]+)"', commands[1])
+    return problems
+
+
+def _field_problems(patch_command: str) -> list[str]:
+    """Return problems with the fields set by the patch command."""
+    fields = re.findall(r'(?:-f|-F)\s+"([^"]+)"', patch_command)
     if fields != ["body=@$notes_file"]:
-        problems.append("patch-must-set-only-body-from-file")
-    forbidden = ("latest", "--method POST", "--method DELETE")
-    if any(token in code for token in forbidden):
+        return ["patch-must-set-only-body-from-file"]
+    return []
+
+
+def _cli_problems(raw: str) -> list[str]:
+    """Return contract violations in the posting Bash example."""
+    code = _posting_cli_code(raw)
+    if code is None:
+        return ["expected-one-bash-block"]
+    commands = _logical_commands(code)
+    if len(commands) != 3:
+        return [f"expected-three-commands:{len(commands)}"]
+    problems = _sequence_problems(commands)
+    problems.extend(_field_problems(commands[1]))
+    if any(token in code for token in _FORBIDDEN_CLI_TOKENS):
         problems.append("forbidden-release-operation")
     return problems
 
