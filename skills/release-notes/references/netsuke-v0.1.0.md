@@ -82,6 +82,8 @@ Native installers and prebuilt archives are available with this release:
 | macOS    | Intel, Apple silicon | Installer package (`.pkg`)    |
 | Windows  | x64, Arm64           | Windows Installer (`.msi`)    |
 
+_Table 1: Netsuke v0.1.0 installation packages by platform._
+
 Prebuilt binaries need no Rust toolchain. Linux and macOS packages ship a
 manual page and Bash, Zsh, and Fish completions; the Windows MSI includes
 PowerShell help and completion. The prebuilt archives have SHA-256 checksum

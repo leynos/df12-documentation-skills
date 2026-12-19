@@ -342,7 +342,10 @@ narrative from the release-tagged source, relevant comparison range,
 installation assets, and migration and verification evidence. Lead with what
 the release does for its users; group material changes by capability, show a
 worked example where appropriate, and explain upgrade requirements and current
-boundaries. Scale the narrative down for a small patch release.
+boundaries. Scale the narrative down for a small patch release. For an
+explicitly requested existing untagged draft release, use the agreed candidate
+commit as the source instead of a tag, and label the resulting notes
+provisional.
 
 Draft or review without writing to GitHub unless the request explicitly
 authorizes posting. When posting, verify the exact existing release, preserve
@@ -393,7 +396,8 @@ Each release that changes observable behaviour carries its own migration guide.
 For the contract-aligned guidance in the terms-of-reference and
 technical-design skills, see the
 [v0.2.0 migration guide](v0-2-0-migration-guide.md). For the proportionate
-obligations and broader prior-art research in the same skills, see the
+obligations and broader prior-art research in the same skills, and the new
+[`release-notes`](../skills/release-notes/SKILL.md) skill, see the
 [v0.3.0 migration guide](v0-3-0-migration-guide.md).
 
 ## Validation evidence

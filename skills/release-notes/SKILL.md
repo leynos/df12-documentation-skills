@@ -201,6 +201,12 @@ body only.
   repository, tag, resolved commit and draft/prerelease state still match the
   evidence used for drafting. If the existing body or asset inventory changed
   concurrently, reconcile and revalidate before retrying.
+- Guard the release-body write against concurrent edits. Use a conditional
+  write that fails when the body has changed since the re-fetch if the update
+  endpoint supports one. GitHub's release update endpoint has no such
+  precondition: when one is unavailable, require confirmation that no other
+  editor is changing the release before writing, and state the residual race in
+  the final report.
 - Require the tag to exist for posting to a published release. For an
   existing untagged draft release, post only if the user requests draft notes
   and the release target resolves to the agreed candidate commit; label the
@@ -219,7 +225,8 @@ For the CLI fallback, write the finished Markdown to a temporary file using a
 single-quoted heredoc delimiter (or another literal file writer); never
 interpolate release text into shell arguments. With `repo` set to the verified
 `owner/name`, `release_id` to the verified numeric ID, and `notes_file` to the
-validated Markdown file, read the release and patch only the body:
+validated Markdown file, read the release, confirm that no other editor is
+changing it, and patch only the body:
 
 ```bash
 gh api "repos/$repo/releases/$release_id"
@@ -234,5 +241,6 @@ retrieved body with the file and check that the tag, title, draft and
 prerelease state, target and assets remain unchanged. Do not treat a successful
 command alone as proof that the right release contains the notes. Report the
 verified release URL, target and comparison baseline, whether the body was
-updated or already matched, and any material unresolved limitations. If
-verification fails, report the discrepancy rather than claiming success.
+updated or already matched, any residual race between the final re-fetch and
+the PATCH, and any material unresolved limitations. If verification fails,
+report the discrepancy rather than claiming success.
