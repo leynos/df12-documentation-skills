@@ -19,6 +19,14 @@ showed the pathology at a glance:
 Twenty-one of the 37 steps held a single task: tasks wearing step hats. The two
 dominant themes were the same idea fragmented, and the features were invisible.
 
+## Establish the goals before moving work
+
+Suppose this roadmap has no ToR. Its brief §2 explicitly asks maintainers
+to keep machine-readable results consistent across commands (`G1`). Reports
+of missed violations suggest a second goal, catching more violations
+(`G2`, provisional). Record both sources in the preamble. Keep any feature
+with unclear purpose visible for clarification.
+
 ## The construction
 
 ### 1. Gather and classify by kind
@@ -69,6 +77,21 @@ the single-sourced code rather than to a copy it would then have to re-harden.
 37 bucket-steps become about 7 honest steps — 5 single-source, 1 hardening, 1
 reconciliation — plus a real features phase. The roadmap now reads as intent
 rather than as an audit log.
+
+## Check the resulting phases
+
+The consolidation phase serves `G1`. Its idea is that sharing projections
+will prevent commands from disagreeing about the same finding. Compare
+outputs on shared fixtures. A discrepancy challenges that idea even if
+every consolidation task has merged. The hardening phase can also serve
+`G1` by checking malformed inputs. The detector phase tests `G2` against
+previously missed cases. Keep unrelated extensions separate if they test
+a different hypothesis.
+
+If a later accepted ToR names `G1` as `TOR-GOAL-004`, update both phase
+references and retain the mapping. If it excludes new detectors, flag the
+conflict and preserve the proposal pending a scope decision. Continue
+grooming the unaffected phases.
 
 ## The cohesion gates in action
 

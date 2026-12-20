@@ -111,6 +111,9 @@ compatibility machinery is excluded for private, test-only, pre-1.0, and
 unreleased APIs, which change together with their callers; persisted data and
 wire formats are assessed separately.
 
+The ToR defines GIST Goals. Each goal has a stable ID and linked success
+criteria or an explicit open question about measurement.
+
 Use the finished terms of reference as the upstream input for
 [`tech-design-doc`](../skills/tech-design-doc/SKILL.md) and
 [`roadmap-doc`](../skills/roadmap-doc/SKILL.md). If it introduces domain terms
@@ -260,6 +263,11 @@ Use [`roadmap-doc`](../skills/roadmap-doc/SKILL.md) to author a new GIST
 Comments (RFCs), and Architectural Decision Records (ADRs). It owns the roadmap
 grammar, formatting, dependency notation, and anti-pattern checks in
 [`conventions.md`](../skills/roadmap-doc/references/conventions.md).
+
+Each phase tests an Idea and cites the Goals it advances. Both roadmap
+skills work without a ToR. Use explicit goals from other sources or record
+evidence-backed inferences as provisional in the roadmap preamble. When a
+ToR arrives, reconcile references and flag conflicts without losing work.
 
 Use [`roadmap-grooming`](../skills/roadmap-grooming/SKILL.md) after execution
 has started and a living roadmap begins to accrete audit findings, review

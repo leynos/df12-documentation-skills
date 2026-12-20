@@ -12,7 +12,7 @@ directory.
 ## When to read references
 
 Before generating any roadmap, read
-`/mnt/skills/user/roadmap-doc/references/conventions.md` for the full
+`references/conventions.md` for the full
 formatting rules, GIST alignment model, and a worked structural example. Follow
 those conventions exactly.
 
@@ -20,16 +20,21 @@ those conventions exactly.
 
 ### 1. Gather source material
 
-Identify the design documents, RFCs, and ADRs that define the system. These are
-the authoritative inputs. Check these locations:
+Read `docs/terms-of-reference.md` or its project equivalent when present.
+Apply “Goal sources and provenance” in `references/conventions.md` before
+extracting the architecture. A missing ToR never blocks roadmap authoring.
+Use explicit goals elsewhere or record provisional inferences with sources.
+Keep unresolved intent visible and proceed with supported work.
+
+Gather the design documents, RFCs, and ADRs that define the solution from
+the following locations:
 
 - Files attached to the prompt.
 - `docs/` in the repository root (design documents, ADRs).
 - `docs/rfcs/` in the repository root (RFCs).
 - Any other paths the user indicates.
 
-Read every document before planning. Do not begin drafting until the full scope
-is understood.
+Read the relevant sources before drafting. Identify gaps in scope.
 
 ### 2. Extract the architectural skeleton
 
@@ -65,8 +70,12 @@ layer to build.
 
 ### 4. Apply the GIST model
 
-Once the foundational phase is in place, every subsequent phase, step, and task
-must align with the GIST (Goals, Ideas, Steps, Tasks) model:
+Apply GIST (Goals, Ideas, Steps, Tasks) to every phase, including foundations
+and deferred extensions:
+
+- **Goal = intended outcome.** Use the accepted ToR or the roadmap’s
+  documented goal sources. Cite the goal IDs each phase serves and explain
+  how its idea advances them. State what evidence would challenge the idea.
 
 - **Phase = Idea.** State a testable hypothesis. What will the project learn
   or prove by completing this phase? If the phase cannot be wrong, it is not an
@@ -101,6 +110,10 @@ While drafting, continuously cross-check against the source material:
 
 After the first draft, review for these failure modes:
 
+- **Goal coverage.** Resolve every phase’s goal references. Check its idea
+  against success criteria and non-goals. Flag unsupported phases and goals
+  with no phase, distinguishing deliberate deferral from missing coverage.
+  Surface conflicts before expanding scope. Never add work just to fill a gap.
 - **Layer cake.** Are phases organised by technical tier rather than by
   delivered value? Restructure around user-facing slices.
 - **Passive structure.** Are steps just headings that group unrelated tasks?

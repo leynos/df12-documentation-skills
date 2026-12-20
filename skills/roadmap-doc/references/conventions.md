@@ -25,10 +25,40 @@ Follow with one to three paragraphs that:
 
 - State the purpose of the roadmap and its relationship to the design
   documents.
-- Explain the GIST alignment: phases carry ideas, steps work toward
-  validating or falsifying those ideas, tasks are execution units.
+- Identify the goal source. Explain how phase ideas advance those goals,
+  steps test the ideas, and tasks deliver the work.
 - Note that the roadmap does not promise dates.
 - Cite the primary design document and the location of RFCs or ADRs.
+
+### Goal sources and provenance
+
+Use these rules for both authoring and grooming. Neither requires a ToR
+document or installation of the ToR skill. Resolve authority per goal.
+
+1. Cite accepted ToR goals by stable ID and identify the source revision.
+   Preserve non-goals and success criteria. Keep definitions upstream.
+2. Treat draft goals as provisional unless separately accepted. A draft
+   cannot silently supersede accepted intent.
+3. Without a ToR, reuse explicit goals from user instructions, project
+   briefs, README files, design documents, or the existing roadmap. Cite
+   their sources and preserve their actual approval status.
+4. Where only indirect evidence exists, label the inference provisional,
+   cite the evidence, and state what needs confirmation. If evidence cannot
+   support even a tentative goal, flag the gap and continue other work.
+   Ask only when the answer changes a material decision. Never require a
+   new document, invent approval, or treat implementation as proof of intent.
+
+Keep local goals in a compact “Goals and provenance” section in the
+preamble when needed. Reuse stable IDs across edits. For example:
+
+- `G1` (explicit, project brief §2) — help new users obtain a useful result
+  sooner. Measure elapsed time to first successful run on a clean checkout.
+- `G2` (provisional, inferred from support reports 8 and 11) — help users
+  recover from invalid input unaided. Confirm the intended recovery outcome.
+
+A phase may cite both goals. Several phases may test different ways to
+advance one goal. When an accepted ToR becomes available, remap equivalent
+goals and preserve unresolved differences for review.
 
 ### Foundational phase
 
@@ -94,8 +124,11 @@ Immediately below the heading, state the **idea** as a testable hypothesis:
 > conservative fixes, and inspectable IR output, the product will already solve
 > a real repository problem before docstrings, plugins, or heavier NLP land.
 
-Follow with one to two paragraphs of context explaining what the phase delivers
-and why this ordering matters.
+Add a `Goals:` line with one or more stable references and a `Validation:`
+line identifying evidence that would support or undermine the hypothesis.
+Explain how the idea serves each goal and why this ordering matters. For
+enabling work, name the obstacle removed, risk reduced, or capability
+unlocked. A task passing its checks cannot establish the wider outcome.
 
 ## Step anatomy
 
@@ -196,8 +229,9 @@ The roadmap hierarchy maps directly to the GIST framework:
 
 | Roadmap layer | GIST element | Purpose                                |
 | ------------- | ------------ | -------------------------------------- |
+| ToR or local  | Goal         | Verifiable outcome or learning aim.    |
 | Phase         | Idea         | Testable hypothesis about the product. |
-| Step          | Workstream   | Validates or falsifies the idea.       |
+| Step          | Step         | Workstream that tests the idea.        |
 | Task          | Task         | Concrete, measurable execution unit.   |
 
 ### What makes a good idea (phase)
@@ -341,10 +375,20 @@ work toward validating or falsifying the idea, answering specific sequencing
 questions, and leaving behind usable functionality rather than another
 horizontal layer.
 
+The accepted Widgetron ToR (revision 2, §6.1) defines `G1` (preserve source
+fidelity) and `G2` (help users diagnose malformed widgets). Section 7 defines
+the fidelity and diagnostic checks.
+
 ## 1. Foundational contracts and build spine
 
 Idea: if Widgetron settles its core contracts and build spine before feature
 work starts, later slices can converge on one coherent v1 architecture.
+
+Goals: G1, G2.
+
+Validation: Try both valid and malformed fixtures through the agreed
+contracts. Lost source positions or unrepresentable errors would force
+contract changes before the first slice.
 
 ### 1.1. Ratify the v1 contracts that would otherwise force rework
 
@@ -375,8 +419,13 @@ and release builds. See widgetron-design.md §8.
 ## 2. Vertical slice 1: Core widget pipeline
 
 Idea: if the first vertical slice can ingest, transform, and render a basic
-widget with faithful source tracking, Widgetron already solves a real problem
-before advanced features land.
+widget with faithful source tracking, users can locate transform errors in
+their original input.
+
+Goals: G1, G2.
+
+Validation: Compare rendered spans with the original fixtures and check
+whether users can locate the offending input from the diagnostics alone.
 
 ### 2.1. Prove the transform pipeline produces faithful output
 
@@ -408,6 +457,11 @@ RFC 0002.
 Idea: if the core v1 promise is already trustworthy and boring to operate,
 the project can evaluate broader extensions on their product value instead of
 letting them destabilize the main release.
+
+Goals: G1.
+
+Validation: Defer promotion if advanced fixtures lose source fidelity
+or regress the core checks in ToR §7.
 
 ### 3.1. Evaluate advanced widget types
 

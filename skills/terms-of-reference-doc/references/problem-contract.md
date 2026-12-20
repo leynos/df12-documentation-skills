@@ -67,6 +67,20 @@ an unrelated obligation. Link only to downstream items that exist. At the first
 handoff, name the receiving artefact and unresolved mapping instead of
 fabricating its future milestone IDs.
 
+## Reconcile GIST goals at handoff
+
+Give every goal a stable reference. Reuse an existing local ID when the
+meaning matches. For each goal, link its success criteria or open measure
+and distinguish accepted intent from proposals. During reconstruction,
+check the roadmap preamble and phase ideas against their original sources.
+A plausible inference remains provisional until confirmed.
+
+When a ToR arrives or changes, map equivalent local goals to accepted IDs.
+Record old references where IDs change. Flag conflicting goals, exclusions,
+and unmatched phases for resolution. Preserve the work and its provenance
+while decisions remain open. Never infer goal achievement from phase
+completion or abandon a goal solely because an idea failed.
+
 ## Challenge proposed obligations
 
 Distinguish a desired outcome from a prerequisite. For example, a maintainer
