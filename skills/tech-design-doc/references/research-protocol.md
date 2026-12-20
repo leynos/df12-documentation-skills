@@ -24,6 +24,35 @@ A companion Firecrawl skill provides the complete tool surface, query patterns,
 and usage guidance. Load it for the research phase. What follows here is the
 research-specific decision framework — not the tool mechanics.
 
+### Test a design claim against prior art
+
+Load `firecrawl-mcp` for current tool schemas and costs. Check which tools are
+connected. Use public search terms and omit confidential project details.
+
+1. State the decision and the evidence that would change it. For example,
+   would incremental recomputation reduce latency for the expected edit mix?
+2. Search the Research Index with the mechanism and a competing approach.
+   Inspect promising papers, follow references to the original method, and look
+   for later evaluations and similar work. Read the relevant passages. Check
+   the baseline, workload, sample size, and measurement method against the
+   project's constraints. Verify equations and tables in the publication.
+3. Search the Developer Index for the method and a failure symptom. Start
+   with ten results. Check the linked implementation, issue resolution, and
+   affected version. Distinguish a proposed fix from a released change.
+4. Use Alexandria when a provider record can establish a concrete input,
+   such as the distribution of a workload. Inspect coverage, units, date, and
+   price. Ask the user before the total for one Alexandria search exceeds 10
+   credits or if its cost cannot be bounded. Use the companion skill's
+   accounting rules across batches and follow-up calls.
+5. Record the source, claim, counterevidence, and applicability to the
+   decision. Stop when further results repeat the same evidence. If a study
+   measured single edits and deployment involves bulk changes, propose a replay
+   of representative batches against the current baseline. State the latency
+   threshold that would justify switching.
+
+If an index is missing, use the original publications, repositories, and
+release records where accessible. Record coverage gaps and uncertainty.
+
 ### When to use Firecrawl
 
 - **Documentation sites.** Crawl official docs for a framework,

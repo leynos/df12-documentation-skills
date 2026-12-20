@@ -167,6 +167,12 @@ Research targets (select those relevant to the design):
   frameworks, infrastructure), gather current version numbers, API surfaces,
   and known constraints.
 
+For each disputed design choice, identify the claim that would change the
+decision. Use the Research Index for published results and the Developer Index
+for implementation experience where available. Check both against the target
+workload. Carry any material mismatch into the research summary as a risk or a
+proposed experiment with a measurable outcome.
+
 Produce a research summary as a working note. This is not part of the final
 document, but it informs every subsequent phase. Include sources with URLs.
 Preserve decision-relevant measurements, source revisions, and limitations in
