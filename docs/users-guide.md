@@ -421,8 +421,9 @@ Each release that changes observable behaviour carries its own migration guide.
 For the contract-aligned guidance in the terms-of-reference and
 technical-design skills, see the
 [v0.2.0 migration guide](v0-2-0-migration-guide.md). For the proportionate
-obligations and broader prior-art research in the same skills, and the new
-[`release-notes`](../skills/release-notes/SKILL.md) skill, see the
+obligations and broader prior-art research in the same skills,
+[roadmap goal tracing](v0-3-0-migration-guide.md#5-trace-roadmap-ideas-to-goals),
+and the new [`release-notes`](../skills/release-notes/SKILL.md) skill, see the
 [v0.3.0 migration guide](v0-3-0-migration-guide.md). Its
 [research section](v0-3-0-migration-guide.md#research-indexes-and-provider-records)
 covers the research indexes, and its

@@ -59,6 +59,7 @@ CONTRACTS = {
     ),
     (STEPS, "Check the resulting phases"): (
         "The detector phase tests `G2` against previously missed cases.",
+        "If a later accepted ToR names `G1` as `TOR-GOAL-004`",
         "update both phase references and retain the mapping.",
         "preserve the proposal pending a scope decision.",
     ),
@@ -97,6 +98,23 @@ CONTRACTS = {
     ),
     ("docs/users-guide.md", "Roadmaps"): ("Both roadmap skills work without a ToR.",),
 }
+
+
+def test_goal_source_order() -> None:
+    """Check that the numbered rules distinguish authority from inference."""
+    text = (ROOT / RULES).read_text(encoding="utf-8")
+    section = text.partition("### Goal sources and provenance\n")[2].partition("\n#")[0]
+    rules = re.split(r"^\d+\. ", section, flags=re.MULTILINE)[1:]
+    expected = CONTRACTS[RULES, "Goal sources and provenance"][:4]
+    for rule, clause in zip(rules, expected, strict=True):
+        assert clause in " ".join(rule.split()), f"Misplaced rule: {clause}"
+    for path in (AUTHOR, GROOM, RULES):
+        prose = " ".join((ROOT / path).read_text(encoding="utf-8").split())
+        assert not re.search(
+            r"(?i)\b(?:must have|requires?|wait for) (?:a|an accepted) ToR before",
+            prose,
+        )
+        assert not re.search(r"(?i)\binferred goals? (?:is|are) accepted", prose)
 
 
 def test_skill_coverage() -> None:
@@ -150,12 +168,18 @@ def _check_phases(example: str) -> None:
     """Resolve each phase against the accepted ToR definitions."""
     preamble, *phases = example.split("\n## ")
     assert len(phases) == 3, "Expected three Widgetron phases"
-    definitions = preamble.partition("defines ")[2].partition(".")[0]
+    authority, marker, outcomes = preamble.partition("defines ")
+    assert marker, "Missing goal definitions"
+    assert "The accepted Widgetron ToR" in authority, "Missing goal authority"
+    definitions = outcomes.partition(".")[0]
     known = set(re.findall(r"`(G\d+)` \([^)]+\)", definitions))
     for phase in phases:
         intro = phase.partition("\n### ")[0]
         _field(intro, "Idea")
         _field(intro, "Validation")
+        evidence = intro.partition("\nValidation:")[2].partition("\n\n")[0].strip()
+        assert evidence.endswith("."), "Incomplete validation"
+        assert len(evidence.split()) > 1, "Missing validation details"
         goals = _field(intro, "Goals").removesuffix(".")
         for goal in goals.split(","):
             assert goal.strip() in known, f"Undefined goal: {goal}"
