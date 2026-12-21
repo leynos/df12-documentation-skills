@@ -93,6 +93,13 @@ rights. Every proposed obligation names the decision, failure, property, or
 external requirement it serves, and the least burdensome effective mechanism is
 preferred.
 
+When connected, Firecrawl MCP can find published work through the Research
+Index and implementation reports through the Developer Index. Alexandria can
+provide a specific provider record when its coverage fits. The skill checks
+provider terms, scope, and cost, and asks before a search exceeds 10 credits or
+when its cost cannot be bounded. External reports inform questions for users.
+They do not establish what the intended users need.
+
 The skill hands downstream a traceable contract rather than a summary. Material
 goals, constraints, success criteria, assumptions, and open questions carry
 stable project-local identifiers that a revision preserves rather than silently
@@ -129,6 +136,14 @@ During research the skill examines existing solutions and prior art alongside
 standards and literature, recording which mechanisms transfer, where
 assumptions differ, and what needs testing. Those findings feed design choices
 and risks rather than forming a separate survey.
+
+For each disputed design choice, research checks published results and
+implementation experience against the target workload. Material mismatches
+become risks or measurable experiments. Authors can use the Research and
+Developer Indexes when connected, and Alexandria when an approved provider
+record can answer a specific question. If an index is unavailable, use
+accessible publications, repositories, and release records, and record the
+coverage gap.
 
 The skill applies a general anti-cosplay rule. Every proposed obligation must
 name the decision it informs, failure it prevents or detects, property it

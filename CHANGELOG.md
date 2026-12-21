@@ -4,6 +4,12 @@ All notable changes to the df12 documentation skills are recorded here.
 
 ______________________________________________________________________
 
+## 2026-12-21
+
+- Extend prior-art research guidance with Firecrawl's Research and Developer
+  Indexes and bounded Alexandria use. Document the updated workflows in the
+  [users' guide](docs/users-guide.md).
+
 ## 2026-12-18
 
 - Add a general anti-cosplay rule and broader prior-art research to

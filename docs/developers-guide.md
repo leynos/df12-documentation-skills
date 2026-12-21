@@ -242,8 +242,7 @@ a retained-rule entry, so deleting or inverting the wording against inventing
 non-goals fails the checks. Three further reference documents carry operative
 guidance that no phrase guard covers:
 `tech-design-doc/references/document-anatomy.md`, `editing-checklist.md`, and
-`research-protocol.md`. They are unchanged by this branch, and guarding their
-wording is separate work. `field-evidence.md` is covered for packaging only,
+`research-protocol.md`. `field-evidence.md` is covered for packaging only,
 because it records rationale rather than obligations.
 
 The [users' guide](users-guide.md) describes how to use the skills and carries
