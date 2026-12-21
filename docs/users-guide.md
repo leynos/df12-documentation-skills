@@ -264,10 +264,10 @@ Comments (RFCs), and Architectural Decision Records (ADRs). It owns the roadmap
 grammar, formatting, dependency notation, and anti-pattern checks in
 [`conventions.md`](../skills/roadmap-doc/references/conventions.md).
 
-Each phase tests an Idea and cites the Goals it advances. Both roadmap
-skills work without a ToR. Use explicit goals from other sources or record
-evidence-backed inferences as provisional in the roadmap preamble. When a
-ToR arrives, reconcile references and flag conflicts without losing work.
+Each phase tests an Idea and cites the Goals it advances. Both roadmap skills
+work without a ToR. Use explicit goals from other sources or record
+evidence-backed inferences as provisional in the roadmap preamble. When a ToR
+arrives, reconcile references and flag conflicts without losing work.
 
 Use [`roadmap-grooming`](../skills/roadmap-grooming/SKILL.md) after execution
 has started and a living roadmap begins to accrete audit findings, review

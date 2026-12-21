@@ -11,8 +11,7 @@ directory.
 
 ## When to read references
 
-Before generating any roadmap, read
-`references/conventions.md` for the full
+Before generating any roadmap, read `references/conventions.md` for the full
 formatting rules, GIST alignment model, and a worked structural example. Follow
 those conventions exactly.
 
@@ -20,14 +19,14 @@ those conventions exactly.
 
 ### 1. Gather source material
 
-Read `docs/terms-of-reference.md` or its project equivalent when present.
-Apply “Goal sources and provenance” in `references/conventions.md` before
-extracting the architecture. A missing ToR never blocks roadmap authoring.
-Use explicit goals elsewhere or record provisional inferences with sources.
-Keep unresolved intent visible and proceed with supported work.
+Read `docs/terms-of-reference.md` or its project equivalent when present. Apply
+“Goal sources and provenance” in `references/conventions.md` before extracting
+the architecture. A missing ToR never blocks roadmap authoring. Use explicit
+goals elsewhere or record provisional inferences with sources. Keep unresolved
+intent visible and proceed with supported work.
 
-Gather the design documents, RFCs, and ADRs that define the solution from
-the following locations:
+Gather the design documents, RFCs, and ADRs that define the solution from the
+following locations:
 
 - Files attached to the prompt.
 - `docs/` in the repository root (design documents, ADRs).
@@ -74,8 +73,8 @@ Apply GIST (Goals, Ideas, Steps, Tasks) to every phase, including foundations
 and deferred extensions:
 
 - **Goal = intended outcome.** Use the accepted ToR or the roadmap’s
-  documented goal sources. Cite the goal IDs each phase serves and explain
-  how its idea advances them. State what evidence would challenge the idea.
+  documented goal sources. Cite the goal IDs each phase serves and explain how
+  its idea advances them. State what evidence would challenge the idea.
 
 - **Phase = Idea.** State a testable hypothesis. What will the project learn
   or prove by completing this phase? If the phase cannot be wrong, it is not an

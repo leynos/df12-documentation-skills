@@ -28,21 +28,21 @@ grammar, roadmap format, dependency notation, and anti-patterns are missing.
 
 ## Preserve GIST goals during grooming
 
-Read the ToR when present. Apply “Goal sources and provenance” in the
-companion conventions even when the roadmap predates GIST. A missing ToR
-never blocks grooming. Reuse local goals and sources, mark inferred goals
-provisional, and flag unsupported work without deleting it.
+Read the ToR when present. Apply “Goal sources and provenance” in the companion
+conventions even when the roadmap predates GIST. A missing ToR never blocks
+grooming. Reuse local goals and sources, mark inferred goals provisional, and
+flag unsupported work without deleting it.
 
-Before and after splitting, merging, moving, or retiring phases, compare
-the ideas and goal IDs they serve. Preserve valid links and validation
-evidence. Recheck each resulting hypothesis against its goals, non-goals,
-and success criteria. Flag newly uncovered goals and record deliberate
-deferrals. A failed idea leaves the goal open unless evidence settles it.
+Before and after splitting, merging, moving, or retiring phases, compare the
+ideas and goal IDs they serve. Preserve valid links and validation evidence.
+Recheck each resulting hypothesis against its goals, non-goals, and success
+criteria. Flag newly uncovered goals and record deliberate deferrals. A failed
+idea leaves the goal open unless evidence settles it.
 
 When a ToR appears or changes, remap equivalent local references to accepted
-IDs, retaining the old mapping. Surface conflicts and preserve disputed
-work pending resolution. Refer proposals outside accepted scope to the
-person who can decide them before adding them as commitments.
+IDs, retaining the old mapping. Surface conflicts and preserve disputed work
+pending resolution. Refer proposals outside accepted scope to the person who
+can decide them before adding them as commitments.
 
 ## Why grooming is a distinct activity
 

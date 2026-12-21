@@ -40,25 +40,25 @@ document or installation of the ToR skill. Resolve authority per goal.
 2. Treat draft goals as provisional unless separately accepted. A draft
    cannot silently supersede accepted intent.
 3. Without a ToR, reuse explicit goals from user instructions, project
-   briefs, README files, design documents, or the existing roadmap. Cite
-   their sources and preserve their actual approval status.
+   briefs, README files, design documents, or the existing roadmap. Cite their
+   sources and preserve their actual approval status.
 4. Where only indirect evidence exists, label the inference provisional,
    cite the evidence, and state what needs confirmation. If evidence cannot
-   support even a tentative goal, flag the gap and continue other work.
-   Ask only when the answer changes a material decision. Never require a
-   new document, invent approval, or treat implementation as proof of intent.
+   support even a tentative goal, flag the gap and continue other work. Ask
+   only when the answer changes a material decision. Never require a new
+   document, invent approval, or treat implementation as proof of intent.
 
-Keep local goals in a compact “Goals and provenance” section in the
-preamble when needed. Reuse stable IDs across edits. For example:
+Keep local goals in a compact “Goals and provenance” section in the preamble
+when needed. Reuse stable IDs across edits. For example:
 
 - `G1` (explicit, project brief §2) — help new users obtain a useful result
   sooner. Measure elapsed time to first successful run on a clean checkout.
 - `G2` (provisional, inferred from support reports 8 and 11) — help users
   recover from invalid input unaided. Confirm the intended recovery outcome.
 
-A phase may cite both goals. Several phases may test different ways to
-advance one goal. When an accepted ToR becomes available, remap equivalent
-goals and preserve unresolved differences for review.
+A phase may cite both goals. Several phases may test different ways to advance
+one goal. When an accepted ToR becomes available, remap equivalent goals and
+preserve unresolved differences for review.
 
 ### Foundational phase
 
@@ -124,11 +124,11 @@ Immediately below the heading, state the **idea** as a testable hypothesis:
 > conservative fixes, and inspectable IR output, the product will already solve
 > a real repository problem before docstrings, plugins, or heavier NLP land.
 
-Add a `Goals:` line with one or more stable references and a `Validation:`
-line identifying evidence that would support or undermine the hypothesis.
-Explain how the idea serves each goal and why this ordering matters. For
-enabling work, name the obstacle removed, risk reduced, or capability
-unlocked. A task passing its checks cannot establish the wider outcome.
+Add a `Goals:` line with one or more stable references and a `Validation:` line
+identifying evidence that would support or undermine the hypothesis. Explain
+how the idea serves each goal and why this ordering matters. For enabling work,
+name the obstacle removed, risk reduced, or capability unlocked. A task passing
+its checks cannot establish the wider outcome.
 
 ## Step anatomy
 

@@ -79,9 +79,9 @@ Read the following reference files as needed during the workflow:
 
 ## Contract with downstream skills
 
-Give each goal a stable ID. Use IDs selectively for hard constraints,
-success criteria, important assumptions, and open questions. Preserve existing
-IDs across revisions without silently changing their meaning. Record source
+Give each goal a stable ID. Use IDs selectively for hard constraints, success
+criteria, important assumptions, and open questions. Preserve existing IDs
+across revisions without silently changing their meaning. Record source
 revision, evidence status, decision owner, and affected downstream items as
 applicable. `[KNOWN]` means supported within its stated scope. It implies
 neither approval nor immutability.
@@ -436,12 +436,12 @@ Two subsections, with defensible boundaries rather than matching lengths:
 
 #### 6.1 Goals
 
-The ToR must define the Goals in GIST (Goals, Ideas, Steps, Tasks). Give
-each goal a stable project-local ID and describe a verifiable outcome for
-the people affected or a question the project aims to answer. In §7, link
-each goal to observable success criteria or identify the unresolved measure.
-If intent remains unclear, record an open question and keep the draft
-provisional. Never invent a goal to justify scheduled work.
+The ToR must define the Goals in GIST (Goals, Ideas, Steps, Tasks). Give each
+goal a stable project-local ID and describe a verifiable outcome for the people
+affected or a question the project aims to answer. In §7, link each goal to
+observable success criteria or identify the unresolved measure. If intent
+remains unclear, record an open question and keep the draft provisional. Never
+invent a goal to justify scheduled work.
 
 #### 6.2 Non-goals
 
@@ -612,10 +612,10 @@ reference.
 
 ### Relationship to `roadmap-doc`
 
-Hand off goal IDs, acceptance status, non-goals, and success criteria to
-both roadmap skills. Each phase tests an Idea about how to advance one or
-more Goals. Several Ideas may serve the same Goal. The accepted ToR owns
-the goal definitions. The roadmap owns the hypotheses and their sequence.
+Hand off goal IDs, acceptance status, non-goals, and success criteria to both
+roadmap skills. Each phase tests an Idea about how to advance one or more
+Goals. Several Ideas may serve the same Goal. The accepted ToR owns the goal
+definitions. The roadmap owns the hypotheses and their sequence.
 
 Both roadmap skills can proceed without a ToR. When introducing one later,
 reconcile existing goal references using `references/problem-contract.md`.
