@@ -33,6 +33,11 @@ conventions even when the roadmap predates GIST. A missing ToR never blocks
 grooming. Reuse local goals and sources, mark inferred goals provisional, and
 flag unsupported work without deleting it.
 
+Keep unsupported features and provisional outcomes visible outside committed
+phases. When an idea fails, check whether evidence supports its replacement
+before carrying any implementation tasks forward. Preserve excluded proposals
+with their sources and decision status.
+
 Before and after splitting, merging, moving, or retiring phases, compare the
 ideas and goal IDs they serve. Preserve valid links and validation evidence.
 Recheck each resulting hypothesis against its goals, non-goals, and success

@@ -17,6 +17,7 @@ HANDOFF = "skills/terms-of-reference-doc/references/problem-contract.md"
 CONTRACTS = {
     (AUTHOR, "1. Gather source material"): (
         "A missing ToR never blocks roadmap authoring.",
+        "Require evidence linking it to the delay.",
         "Goal sources and provenance",
     ),
     (AUTHOR, "4. Apply the GIST model"): (
@@ -45,11 +46,16 @@ CONTRACTS = {
     (GROOM, "Preserve GIST goals during grooming"): (
         "Goal sources and provenance",
         "A missing ToR never blocks grooming.",
+        "Preserve excluded proposals with their sources and decision status.",
         "Preserve valid links and validation evidence.",
         "Flag newly uncovered goals and record deliberate deferrals.",
         "A failed idea leaves the goal open unless evidence settles it.",
         "remap equivalent local references to accepted IDs, retaining the old mapping.",
         "Surface conflicts and preserve disputed work pending resolution.",
+    ),
+    (GROOM, "6. Grooming cadence and triggers"): (
+        "Goal sources change, an idea fails, or a goal loses coverage.",
+        "Recheck goal coverage and resolve all goal references.",
     ),
     (STEPS, "Establish the goals before moving work"): (
         (
@@ -58,9 +64,9 @@ CONTRACTS = {
         ),
     ),
     (STEPS, "Check the resulting phases"): (
-        "The detector phase tests `G2` against previously missed cases.",
+        "The detector step in the features phase tests `G2`",
         "If a later accepted ToR names `G1` as `TOR-GOAL-004`",
-        "update both phase references and retain the mapping.",
+        "update the consolidation phase reference and retain the mapping.",
         "preserve the proposal pending a scope decision.",
     ),
     (TERMS, "Contract with downstream skills"): ("Give each goal a stable ID.",),
@@ -108,20 +114,65 @@ def test_goal_source_order() -> None:
     expected = CONTRACTS[RULES, "Goal sources and provenance"][:4]
     for rule, clause in zip(rules, expected, strict=True):
         assert clause in " ".join(rule.split()), f"Misplaced rule: {clause}"
-    for path in (AUTHOR, GROOM, RULES):
-        prose = " ".join((ROOT / path).read_text(encoding="utf-8").split())
-        assert not re.search(
-            r"(?i)\b(?:must have|requires?|wait for) (?:a|an accepted) ToR before",
-            prose,
-        )
-        assert not re.search(r"(?i)\binferred goals? (?:is|are) accepted", prose)
+
+
+def _check_fallback(path: str, text: str) -> None:
+    """Reject explicit prerequisites and automatic approval of inferences."""
+    prose = " ".join(text.split())
+    prerequisite = (
+        r"(?i)\b(?:(?:must have|requires?|wait for) (?:a|an accepted) ToR"
+        r"|(?:a|an accepted) ToR is (?:required|mandatory)) before\b"
+    )
+    for pattern, error in (
+        (prerequisite, "ToR prerequisite"),
+        (r"(?i)\binferred goals? (?:is|are) accepted", "Implicit approval"),
+    ):
+        match = re.search(pattern, prose)
+        assert not match, f"{path}: {error}: {match[0]}"
+
+
+@pytest.mark.parametrize("path", [AUTHOR, GROOM, RULES])
+@pytest.mark.parametrize(
+    ("addition", "error"),
+    [
+        ("A ToR is required before roadmap authoring.", "ToR prerequisite"),
+        ("Wait for an accepted ToR before grooming.", "ToR prerequisite"),
+        ("Inferred goals are accepted.", "Implicit approval"),
+    ],
+)
+def test_contradictory_guidance(path: str, addition: str, error: str) -> None:
+    """A contradictory instruction must fail even when the real rule survives."""
+    text = (ROOT / path).read_text(encoding="utf-8")
+    _check_fallback(path, text)
+    with pytest.raises(AssertionError, match=error):
+        _check_fallback(path, f"{text}\n{addition}")
 
 
 def test_skill_coverage() -> None:
     """Keep every GIST skill and handoff reference in the contract matrix."""
-    assert {AUTHOR, RULES, GROOM, STEPS, TERMS, PROMPTS, HANDOFF} <= {
+    missing = {AUTHOR, RULES, GROOM, STEPS, TERMS, PROMPTS, HANDOFF} - {
         path for path, _ in CONTRACTS
     }
+    assert not missing, f"Missing contract paths: {sorted(missing)}"
+
+
+def _check_load(text: str) -> None:
+    """Require a portable conventions reference even alongside other paths."""
+    absolute = re.search(r"`(?:/|[A-Za-z]:)[^`]*conventions\.md`", text)
+    assert not absolute, f"{AUTHOR}: absolute reference {absolute[0]}"
+    assert "read `references/conventions.md`" in text, (
+        f"{AUTHOR}: missing relative load"
+    )
+
+
+def test_relative_load() -> None:
+    """Reject the original host-specific lookup."""
+    text = (ROOT / AUTHOR).read_text(encoding="utf-8")
+    _check_load(text)
+    with pytest.raises(AssertionError, match="absolute reference"):
+        _check_load(
+            text.replace("`references/", "`/mnt/skills/roadmap-doc/references/")
+        )
 
 
 def _require(text: str, heading: str, clause: str) -> None:
@@ -198,6 +249,7 @@ def test_example_phase_goals(widgetron: str) -> None:
         ("Goals", "Goals: G1, G99.", "Undefined goal"),
         ("Validation", "", "Missing or empty Validation"),
         ("Validation", "Validation: ", "Missing or empty Validation"),
+        ("Validation", "Validation: Compare outputs\n", "Incomplete validation"),
         ("Idea", "Idea: ", "Missing or empty Idea"),
     ],
 )

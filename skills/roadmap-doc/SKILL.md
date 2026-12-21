@@ -25,6 +25,14 @@ the architecture. A missing ToR never blocks roadmap authoring. Use explicit
 goals elsewhere or record provisional inferences with sources. Keep unresolved
 intent visible and proceed with supported work.
 
+Before drafting tasks, separate explicit outcomes, provisional inferences and
+existing features with no demonstrated connection to a goal. Keep the last two
+in the preamble for clarification. Do not schedule work for them or cite them
+as phase commitments. A feature's existence alone supplies no evidence that it
+advances a goal. For example, if the brief asks for a faster first run and the
+code includes a plugin, measure the first-run path before proposing plugin
+work. Require evidence linking it to the delay.
+
 Gather the design documents, RFCs, and ADRs that define the solution from the
 following locations:
 

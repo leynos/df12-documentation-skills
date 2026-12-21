@@ -83,12 +83,13 @@ rather than as an audit log.
 The consolidation phase serves `G1`. Its idea is that sharing projections will
 prevent commands from disagreeing about the same finding. Compare outputs on
 shared fixtures. A discrepancy challenges that idea even if every consolidation
-task has merged. The hardening phase can also serve `G1` by checking malformed
-inputs. The detector phase tests `G2` against previously missed cases. Keep
-unrelated extensions separate if they test a different hypothesis.
+task has merged. The hardening step in that phase also serves `G1` by checking
+malformed inputs. The detector step in the features phase tests `G2` against
+previously missed cases. Keep unrelated extensions separate if they test a
+different hypothesis.
 
-If a later accepted ToR names `G1` as `TOR-GOAL-004`, update both phase
-references and retain the mapping. If it excludes new detectors, flag the
+If a later accepted ToR names `G1` as `TOR-GOAL-004`, update the consolidation
+phase reference and retain the mapping. If it excludes new detectors, flag the
 conflict and preserve the proposal pending a scope decision. Continue grooming
 the unaffected phases.
 
