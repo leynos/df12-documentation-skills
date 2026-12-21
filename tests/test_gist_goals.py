@@ -1,45 +1,188 @@
-"""Check the GIST guidance and the worked roadmap shipped to agents."""
+"""Guard section-specific GIST guidance and the worked roadmap shipped to agents."""
 
+import re
 from pathlib import Path
 
-SKILLS = Path(__file__).resolve().parents[1] / "skills"
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+AUTHOR = "skills/roadmap-doc/SKILL.md"
+RULES = "skills/roadmap-doc/references/conventions.md"
+GROOM = "skills/roadmap-grooming/SKILL.md"
+STEPS = "skills/roadmap-grooming/references/step-construction.md"
+TERMS = "skills/terms-of-reference-doc/SKILL.md"
+PROMPTS = "skills/terms-of-reference-doc/references/elicitation-protocol.md"
+HANDOFF = "skills/terms-of-reference-doc/references/problem-contract.md"
+
+CONTRACTS = {
+    (AUTHOR, "1. Gather source material"): (
+        "A missing ToR never blocks roadmap authoring.",
+        "Goal sources and provenance",
+    ),
+    (AUTHOR, "4. Apply the GIST model"): (
+        "Cite the goal IDs each phase serves and explain how its idea advances them.",
+        "State what evidence would challenge the idea.",
+    ),
+    (AUTHOR, "6. Review and tighten"): (
+        (
+            "**Goal coverage.** Resolve every "
+            "phase\N{RIGHT SINGLE QUOTATION MARK}s goal references."
+        ),
+        "Check its idea against success criteria and non-goals.",
+        "distinguishing deliberate deferral from missing coverage.",
+    ),
+    (RULES, "Goal sources and provenance"): (
+        "Cite accepted ToR goals by stable ID and identify the source revision.",
+        "A draft cannot silently supersede accepted intent.",
+        "Without a ToR, reuse explicit goals",
+        "label the inference provisional, cite the evidence",
+        "flag the gap and continue other work.",
+        (
+            "Never require a new document, invent approval, or treat implementation "
+            "as proof of intent."
+        ),
+    ),
+    (GROOM, "Preserve GIST goals during grooming"): (
+        "Goal sources and provenance",
+        "A missing ToR never blocks grooming.",
+        "Preserve valid links and validation evidence.",
+        "Flag newly uncovered goals and record deliberate deferrals.",
+        "A failed idea leaves the goal open unless evidence settles it.",
+        "remap equivalent local references to accepted IDs, retaining the old mapping.",
+        "Surface conflicts and preserve disputed work pending resolution.",
+    ),
+    (STEPS, "Establish the goals before moving work"): (
+        (
+            "catching more violations (`G2`, provisional). Record both sources in the "
+            "preamble."
+        ),
+    ),
+    (STEPS, "Check the resulting phases"): (
+        "The detector phase tests `G2` against previously missed cases.",
+        "update both phase references and retain the mapping.",
+        "preserve the proposal pending a scope decision.",
+    ),
+    (TERMS, "Contract with downstream skills"): ("Give each goal a stable ID.",),
+    (TERMS, "Phase 3 — Drafting"): (
+        "**Separate goals, measures, and ideas.**",
+        "Keep the goal even if that approach fails.",
+    ),
+    (TERMS, "6.1 Goals"): (
+        "The ToR must define the Goals in GIST",
+        "Give each goal a stable project-local ID",
+        (
+            "link each goal to observable success criteria or identify the unresolved "
+            "measure."
+        ),
+        "Never invent a goal to justify scheduled work.",
+    ),
+    (TERMS, "Relationship to `roadmap-doc`"): (
+        "The accepted ToR owns the goal definitions.",
+        "The roadmap owns the hypotheses and their sequence.",
+    ),
+    (PROMPTS, "Goals and non-goals"): (
+        "For GIST goals, check existing roadmap goals and their sources first.",
+        "If that approach failed, what result would still be worth pursuing?",
+    ),
+    (PROMPTS, "Success criteria"): (
+        "For each goal ID, ask what evidence would demonstrate the outcome",
+        "Keep unknown thresholds open.",
+    ),
+    (HANDOFF, "Reconcile GIST goals at handoff"): (
+        "Reuse an existing local ID when the meaning matches.",
+        "A plausible inference remains provisional until confirmed.",
+        "Record old references where IDs change.",
+        "Preserve the work and its provenance while decisions remain open.",
+        "Never infer goal achievement from phase completion",
+    ),
+    ("docs/users-guide.md", "Roadmaps"): ("Both roadmap skills work without a ToR.",),
+}
 
 
-def _prose(path: str) -> str:
-    """Normalize prose wrapping without changing punctuation."""
-    return " ".join((SKILLS / path).read_text(encoding="utf-8").split())
+def test_skill_coverage() -> None:
+    """Keep every GIST skill and handoff reference in the contract matrix."""
+    assert {AUTHOR, RULES, GROOM, STEPS, TERMS, PROMPTS, HANDOFF} <= {
+        path for path, _ in CONTRACTS
+    }
 
 
-def test_goal_authority_and_fallback() -> None:
-    """Both roadmap entry points must support projects without a ToR."""
-    terms = _prose("terms-of-reference-doc/SKILL.md")
-    assert "The ToR must define the Goals in GIST" in terms
-    assert "Give each goal a stable ID." in terms
-    for skill in ("roadmap-doc", "roadmap-grooming"):
-        guidance = _prose(f"{skill}/SKILL.md")
-        assert "Goal sources and provenance" in guidance
-        assert "A missing ToR never blocks" in guidance
-    rules = _prose("roadmap-doc/references/conventions.md")
-    assert "Cite accepted ToR goals by stable ID" in rules
-    assert "Without a ToR, reuse explicit goals" in rules
-    assert "label the inference provisional" in rules
-    grooming = _prose("roadmap-grooming/SKILL.md")
-    assert "remap equivalent local references to accepted IDs" in grooming
+def _require(text: str, heading: str, clause: str) -> None:
+    """Reject missing guidance even if another section repeats it."""
+    match = re.search(rf"^#+ {re.escape(heading)}$", text, re.MULTILINE)
+    assert match, f"Missing {heading}"
+    section = text[match.end() :].partition("\n#")[0]
+    assert clause in " ".join(section.split()), f"Missing rule: {clause}"
 
 
-def test_example_phase_goals() -> None:
-    """Check goal references and validation in every Widgetron phase."""
-    source = (SKILLS / "roadmap-doc/references/conventions.md").read_text(
-        encoding="utf-8"
-    )
-    example = source.split("# Widgetron roadmap", 1)[1].split("```", 1)[0]
+@pytest.mark.parametrize(
+    ("path", "heading", "clause"),
+    [(p, h, c) for (p, h), clauses in CONTRACTS.items() for c in clauses],
+)
+def test_goal_authority_and_fallback(path: str, heading: str, clause: str) -> None:
+    """Require each shipped rule and reject its removal or inversion."""
+    text = (ROOT / path).read_text(encoding="utf-8")
+    _require(text, heading, clause)
+    pattern = r"\s+".join(map(re.escape, clause.split()))
+    mutation = clause.replace("cannot", "can") if "cannot" in clause else ""
+    broken = re.sub(pattern, mutation, text)
+    with pytest.raises(AssertionError, match="Missing rule"):
+        _require(broken, heading, clause)
+
+
+@pytest.fixture
+def widgetron() -> str:
+    """Extract the worked example from the shared conventions."""
+    source = (ROOT / RULES).read_text(encoding="utf-8")
+    _, marker, example = source.partition("# Widgetron roadmap")
+    assert marker, "Missing Widgetron example"
+    return example.partition("```")[0]
+
+
+def _field(intro: str, label: str) -> str:
+    """Require a non-empty field on its own line."""
+    match = re.search(rf"^{label}:(.*)$", intro, re.MULTILINE)
+    assert match, f"Missing or empty {label}"
+    assert match[1].strip(), f"Missing or empty {label}"
+    return match[1].strip()
+
+
+def _check_phases(example: str) -> None:
+    """Resolve each phase against the accepted ToR definitions."""
     preamble, *phases = example.split("\n## ")
-    assert phases
+    assert len(phases) == 3, "Expected three Widgetron phases"
+    definitions = preamble.partition("defines ")[2].partition(".")[0]
+    known = set(re.findall(r"`(G\d+)` \([^)]+\)", definitions))
     for phase in phases:
-        intro = phase.split("\n### ", 1)[0]
-        assert "\nIdea: " in intro
-        assert "\nValidation: " in intro
-        goals = intro.split("\nGoals: ", 1)[1].splitlines()[0].rstrip(".")
-        for goal in goals.split(", "):
-            assert goal
-            assert f"`{goal}`" in preamble
+        intro = phase.partition("\n### ")[0]
+        _field(intro, "Idea")
+        _field(intro, "Validation")
+        goals = _field(intro, "Goals").removesuffix(".")
+        for goal in goals.split(","):
+            assert goal.strip() in known, f"Undefined goal: {goal}"
+
+
+def test_example_phase_goals(widgetron: str) -> None:
+    """Check all three phases against the shipped definitions."""
+    _check_phases(widgetron)
+
+
+@pytest.mark.parametrize(
+    ("field", "replacement", "error"),
+    [
+        ("Goals", "", "Missing or empty Goals"),
+        ("Goals", "Goals: ", "Missing or empty Goals"),
+        ("Goals", "Goals: G1, G99.", "Undefined goal"),
+        ("Validation", "", "Missing or empty Validation"),
+        ("Validation", "Validation: ", "Missing or empty Validation"),
+        ("Idea", "Idea: ", "Missing or empty Idea"),
+    ],
+)
+def test_invalid_phase(
+    widgetron: str, field: str, replacement: str, error: str
+) -> None:
+    """Reject broken fields even with stray ID mentions in the preamble."""
+    broken = re.sub(
+        rf"^{field}:.*$", replacement, widgetron, count=1, flags=re.MULTILINE
+    )
+    with pytest.raises(AssertionError, match=error):
+        _check_phases("Unrelated reference to `G99`.\n" + broken)

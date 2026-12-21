@@ -8,15 +8,15 @@ ______________________________________________________________________
 
 ## Who should read this
 
-Read this if the `terms-of-reference-doc`, `tech-design-doc` or `release-notes`
-skill is used from this repository, or the documents they produce are reviewed.
-The two design skills now require every proposed obligation to state what it
-achieves, and both research current practice and prior art regardless of
-commercial intent. Terms of reference place existing solutions and prior art
-where market context appeared, and success criteria include learning outcomes
-alongside commercial ones only where the project pursues them. `release-notes`
-compiles the reader-facing release body and can update an existing GitHub
-release body when explicitly requested.
+Read this if the `terms-of-reference-doc`, `tech-design-doc`, `roadmap-doc`,
+`roadmap-grooming` or `release-notes` skill is used from this repository, or
+the documents they produce are reviewed. The two design skills now require
+every proposed obligation to state what it achieves, and both research current
+practice and prior art regardless of commercial intent. Terms of reference
+place existing solutions and prior art where market context appeared, and
+success criteria include learning outcomes alongside commercial ones only where
+the project pursues them. `release-notes` compiles the reader-facing release
+body and can update an existing GitHub release body when explicitly requested.
 
 ## Impact at a glance
 
@@ -28,6 +28,7 @@ release body when explicitly requested.
 | Required    | Terms of reference structure | Replace the market-context section with existing solutions and prior art.                                                              |
 | Recommended | Controls                     | Challenge proposed controls and gates that imitate another project without evidence of benefit.                                        |
 | Recommended | Success criteria             | Record learning outcomes only when the project pursues them, and include commercial measures only when it pursues commercial outcomes. |
+| Required    | GIST goal tracing            | Give ToR goals stable IDs and link roadmap phase ideas to goals and validation. Roadmaps can proceed without a ToR.                    |
 | Optional    | Stakeholder map              | Use a stakeholder mapping table when it clarifies distinct concerns or decision rights.                                                |
 | Optional    | Release notes                | Use `release-notes` for reader-facing GitHub release bodies, separate from `changelog` curation.                                       |
 
@@ -143,6 +144,18 @@ applies the anti-cosplay rule to obligations the document creates. Remove a
 proposed gate that changes no decision, assurance, or required outcome;
 preserve sourced obligations and flag disputed ones.
 
+## 4. Trace roadmap ideas to goals
+
+`terms-of-reference-doc` now gives each GIST goal a stable ID and links it to
+observable success criteria or an open question about measurement. Add IDs to
+goals in existing ToRs. `roadmap-doc` and `roadmap-grooming` cite the goal IDs
+each phase's idea advances, and record validation for that idea. The roadmap
+preamble records local goals in “Goals and provenance” when needed. Without a
+ToR, reuse explicit goals from instructions or project documents. Where only
+indirect evidence supports a goal, label it provisional, cite the evidence, and
+state what needs confirmation. When a ToR arrives, reconcile equivalent local
+goals to accepted IDs and preserve unresolved conflicts.
+
 ## 5. Use `release-notes` for GitHub release bodies
 
 [`release-notes`](../skills/release-notes/SKILL.md) compiles a reader-facing
@@ -191,6 +204,9 @@ after explicit authorization.
   whose cost cannot be bounded.
 - [ ] Reframe background and success criteria for learning and non-commercial
   projects.
+- [ ] Give ToR goals stable IDs and link them to measures or open questions.
+- [ ] Record roadmap goal sources and provenance, and cite goal IDs and
+  validation for each phase idea. Label evidence-based inferences provisional.
 - [ ] Keep stakeholder mapping tables only where they clarify concerns or
   decision rights.
 
