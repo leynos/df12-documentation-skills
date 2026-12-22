@@ -638,6 +638,112 @@ _RETAINED_RULES: tuple[_RetainedRule, ...] = (
             "and requirement/gap links."
         ),
     ),
+    _RetainedRule(
+        rule="design research states what evidence would change the decision",
+        document=Path("skills/tech-design-doc/references/research-protocol.md"),
+        section="Test a design claim against prior art",
+        text="State the decision and the evidence that would change it.",
+    ),
+    _RetainedRule(
+        rule="design research asks before exceeding the Alexandria credit limit",
+        document=Path("skills/tech-design-doc/references/research-protocol.md"),
+        section="Test a design claim against prior art",
+        text=(
+            "Ask the user before the total for one Alexandria search "
+            "exceeds 10 credits or if its cost cannot be bounded."
+        ),
+    ),
+    _RetainedRule(
+        rule="design research counts batches and follow-up calls together",
+        document=Path("skills/tech-design-doc/references/research-protocol.md"),
+        section="Test a design claim against prior art",
+        text=(
+            "Use the companion skill's accounting rules across batches "
+            "and follow-up calls."
+        ),
+    ),
+    _RetainedRule(
+        rule="design research stops when results repeat",
+        document=Path("skills/tech-design-doc/references/research-protocol.md"),
+        section="Test a design claim against prior art",
+        text="Stop when further results repeat the same evidence.",
+    ),
+    _RetainedRule(
+        rule="design research replays the real workload before switching",
+        document=Path("skills/tech-design-doc/references/research-protocol.md"),
+        section="Test a design claim against prior art",
+        text=(
+            "propose a replay of representative batches against the current baseline."
+        ),
+    ),
+    _RetainedRule(
+        rule="design research falls back to primary sources without an index",
+        document=Path("skills/tech-design-doc/references/research-protocol.md"),
+        section="Test a design claim against prior art",
+        text=(
+            "If an index is missing, use the original publications, "
+            "repositories, and release records where accessible."
+        ),
+    ),
+    _RetainedRule(
+        rule="design research records coverage gaps",
+        document=Path("skills/tech-design-doc/references/research-protocol.md"),
+        section="Test a design claim against prior art",
+        text="Record coverage gaps and uncertainty.",
+    ),
+    _RetainedRule(
+        rule="design research turns a workload mismatch into a risk or experiment",
+        document=Path("skills/tech-design-doc/SKILL.md"),
+        section="Phase 1 — Research",
+        text=(
+            "Check both against the target workload. Carry any material "
+            "mismatch into the research summary as a risk or a proposed "
+            "experiment with a measurable outcome."
+        ),
+    ),
+    _RetainedRule(
+        rule="terms research asks before exceeding the Alexandria credit limit",
+        document=Path("skills/terms-of-reference-doc/SKILL.md"),
+        section="Phase 0 — Intake and prior art discovery",
+        text=(
+            "Obtain user approval before exceeding 10 credits per "
+            "Alexandria search or proceeding with an unbounded cost."
+        ),
+    ),
+    _RetainedRule(
+        rule="terms research falls back to primary sources without an index",
+        document=Path("skills/terms-of-reference-doc/SKILL.md"),
+        section="Phase 0 — Intake and prior art discovery",
+        text=(
+            "Use primary publications and project records directly if an "
+            "index is unavailable."
+        ),
+    ),
+    _RetainedRule(
+        rule="terms research keeps private details out of queries",
+        document=Path("skills/terms-of-reference-doc/SKILL.md"),
+        section="Phase 0 — Intake and prior art discovery",
+        text="Keep private details out of external queries.",
+    ),
+    _RetainedRule(
+        rule="terms research limits what external evidence establishes",
+        document=Path("skills/terms-of-reference-doc/SKILL.md"),
+        section="Phase 0 — Intake and prior art discovery",
+        text=(
+            "Only evidence about the intended users can establish that "
+            "they share the problem."
+        ),
+    ),
+    _RetainedRule(
+        rule="users' guide keeps the missing-index fallback",
+        document=Path("docs/users-guide.md"),
+        section="Technical design",
+        text=(
+            "If an index is unavailable, use accessible publications, "
+            "repositories, and release records, and record the coverage "
+            "gap."
+        ),
+    ),
 )
 
 
@@ -1012,6 +1118,19 @@ def test_an_inverted_terms_reference_prohibition_is_reported(tmp_path: Path) -> 
     missing = _missing_rules(tmp_path)
 
     assert missing == ["terms reference prohibition governs its list"]
+
+
+def test_an_inverted_credit_limit_is_reported(tmp_path: Path) -> None:
+    """Letting a search exceed the credit limit unasked is reported."""
+    _materialise_rule_documents(tmp_path)
+    target = _rule("design research asks before exceeding the Alexandria credit limit")
+    document = tmp_path / target.document
+    text = document.read_text(encoding="utf-8").replace(
+        "Ask the user before the total", "Tell the user after the total"
+    )
+    document.write_text(text, encoding="utf-8")
+
+    assert _missing_rules(tmp_path) == [target.rule]
 
 
 def test_each_retained_rule_is_individually_detectable(tmp_path: Path) -> None:

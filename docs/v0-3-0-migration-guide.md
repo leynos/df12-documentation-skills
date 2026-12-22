@@ -24,6 +24,7 @@ release body when explicitly requested.
 | ----------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Required    | Obligations                  | State the decision, failure, property, or external requirement each obligation serves.                                                 |
 | Required    | Prior art                    | Research existing solutions and earlier attempts even when the project has no commercial aim.                                          |
+| Required    | Alexandria searches          | Approve a search before it exceeds 10 credits, or when its cost cannot be bounded.                                                     |
 | Required    | Terms of reference structure | Replace the market-context section with existing solutions and prior art.                                                              |
 | Recommended | Controls                     | Challenge proposed controls and gates that imitate another project without evidence of benefit.                                        |
 | Recommended | Success criteria             | Record learning outcomes only when the project pursues them, and include commercial measures only when it pursues commercial outcomes. |
@@ -104,6 +105,22 @@ handles single-writer queues well, but its ordering assumptions need testing
 for multiple writers.
 ```
 
+### Research indexes and paid provider searches
+
+When the Firecrawl MCP server is connected, both skills use its Research Index
+for published studies and its Developer Index for implementation reports. They
+use Alexandria when one provider record can answer a specific question.
+
+- Expect a request for approval before one Alexandria search exceeds 10
+  credits, or when its cost cannot be bounded. The total covers batches and
+  follow-up calls. This is an instruction to the agent, not a billing limit.
+- When an index is unavailable, the skills use accessible publications,
+  repositories and release records, and record the coverage gap.
+- `tech-design-doc` checks each disputed design choice against the target
+  workload. It records a material mismatch as a risk or a measurable experiment.
+- `terms-of-reference-doc` treats external reports as prompts for questions.
+  Only evidence about the intended users shows that they share the problem.
+
 ## 3. Review document structure and prompts
 
 Terms-of-reference prompts no longer ask whether the work is commercially
@@ -163,6 +180,7 @@ after explicit authorization.
 - [ ] Replace "Market context" with "Existing solutions and prior art".
 - [ ] Research prior art regardless of commercial intent and record what each
   finding teaches.
+- [ ] Decide who approves Alexandria searches above 10 credits.
 - [ ] Reframe background and success criteria for learning and non-commercial
   projects.
 - [ ] Keep stakeholder mapping tables only where they clarify concerns or

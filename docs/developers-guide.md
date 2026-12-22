@@ -244,18 +244,22 @@ The guards cover the two `SKILL.md` files, the two contract references, and the
 non-goal guidance this branch changed: the elicitation protocol's "Goals and
 non-goals" section and the `SKILL.md` "Anti-patterns to avoid" entry each have
 a retained-rule entry, so deleting or inverting the wording against inventing
-non-goals fails the checks. Three further reference documents carry operative
-guidance that no phrase guard covers:
-`tech-design-doc/references/document-anatomy.md`, `editing-checklist.md`, and
-`research-protocol.md`. `field-evidence.md` is covered for packaging only,
-because it records rationale rather than obligations.
+non-goals fails the checks. The prior-art guidance has entries too: the
+approval rule for Alexandria searches, the missing-index fallback, the point at
+which to stop searching, and the workload checks, across the two `SKILL.md`
+files and the "Test a design claim against prior art" section of
+`tech-design-doc/references/research-protocol.md`. The rest of that reference,
+and `document-anatomy.md` and `editing-checklist.md` beside it, carry operative
+guidance that no phrase guard covers. `field-evidence.md` is covered for
+packaging only, because it records rationale rather than obligations.
 
-The [users' guide](users-guide.md) describes how to use the skills and carries
-no normative statements, so it is deliberately outside the retained-rule
-guards. The [v0.2.0 migration guide](v0-2-0-migration-guide.md) does restate
-the compatibility prohibition, and a retained-rule entry now asserts that
-sentence under its governing section; its examples, checklist, and common-error
-fixes remain descriptive. A later change that adds normative guidance to either
+The [users' guide](users-guide.md) mainly describes how to use the skills. Its
+one guarded instruction is the fallback for an unavailable research index,
+which has a retained-rule entry. The
+[v0.2.0 migration guide](v0-2-0-migration-guide.md) does restate the
+compatibility prohibition, and a retained-rule entry now asserts that sentence
+under its governing section; its examples, checklist, and common-error fixes
+remain descriptive. A later change that adds normative guidance to either
 document should add a retained-rule entry.
 
 These are the areas that remain unguarded.
