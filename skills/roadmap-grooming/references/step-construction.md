@@ -37,8 +37,11 @@ capability work is scattered among refactoring.
 
 ### 2. Lift capability into its own track
 
-Move the 3 feature steps into a new "Features and extensions" phase. They are
-no longer buried, and they are now valued by user outcome on their own axis.
+Lift all three feature candidates out of refactoring. Group the pack set and
+new pass in a proposed "Features and extensions" phase only if they share a
+supported outcome and hypothesis. Otherwise keep them visible for
+clarification. Record the detector separately with the reports of missed
+violations.
 
 ### 3. De-duplicate and align the refactor fragments by seam
 
@@ -75,8 +78,8 @@ the single-sourced code rather than to a copy it would then have to re-harden.
 ### 6. The result
 
 37 bucket-steps become about 7 honest steps — 5 single-source, 1 hardening, 1
-reconciliation — plus a real features phase. The roadmap now reads as intent
-rather than as an audit log.
+reconciliation — plus a separate capability track. The roadmap now reads as
+intent rather than as an audit log.
 
 ## Check the resulting phases
 
@@ -84,9 +87,9 @@ The consolidation phase serves `G1`. Its idea is that sharing projections will
 prevent commands from disagreeing about the same finding. Compare outputs on
 shared fixtures. A discrepancy challenges that idea even if every consolidation
 task has merged. The hardening step in that phase also serves `G1` by checking
-malformed inputs. The detector step in the features phase tests `G2` against
-previously missed cases. Keep unrelated extensions separate if they test a
-different hypothesis.
+malformed inputs. Keep the detector proposal and its source outside committed
+phases until `G2` is confirmed and evidence supports the detector idea. Use
+previously missed cases to check whether a detector could close the gap.
 
 If a later accepted ToR names `G1` as `TOR-GOAL-004`, update the consolidation
 phase reference and retain the mapping. If it excludes new detectors, flag the

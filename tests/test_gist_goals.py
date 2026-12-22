@@ -64,7 +64,8 @@ CONTRACTS = {
         ),
     ),
     (STEPS, "Check the resulting phases"): (
-        "The detector step in the features phase tests `G2`",
+        "Keep the detector proposal and its source outside committed phases",
+        "until `G2` is confirmed and evidence supports the detector idea.",
         "If a later accepted ToR names `G1` as `TOR-GOAL-004`",
         "update the consolidation phase reference and retain the mapping.",
         "preserve the proposal pending a scope decision.",
