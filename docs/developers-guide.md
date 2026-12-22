@@ -57,6 +57,11 @@ wrapping, ordered-list style, tab handling, and node/cache ignore paths.
 Run the gates sequentially. The repository `Makefile` is the documented build
 driver, so automation can invoke the same targets as local development.
 
+The linting and formatting gates need Ruff 0.17.7 or later. `pyproject.toml`
+states this as `required-version`, so an older Ruff stops at startup. Rules are
+selected and suppressed by their current names, which Ruff 0.17.7 introduced
+for several of them; it reports the old names as errors.
+
 ______________________________________________________________________
 
 ## Docstring coverage
