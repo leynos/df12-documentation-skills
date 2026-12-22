@@ -21,6 +21,13 @@ second implementation here, and generated sentences exercise it across verbs,
 wording, and version-number dots. Whether an agent obeys that guidance is the
 subject of the fresh-agent scenarios in
 ``docs/architecture-contract-validation.md``, not of a phrase assertion here.
+
+The prior-art rules have behavioural evidence in the P1 and P2 runs, which
+``tests/test_research_boundary_contract.py`` checks from their call logs: the
+credit limit and its count across calls, the stopping rules, the fallback and
+its recorded gap, and the private details kept out of queries. The workload
+checks, the experiment they call for, and the limit on what external evidence
+establishes are judged by a reviewer from the published notes.
 """
 
 from __future__ import annotations
@@ -36,6 +43,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -720,6 +728,15 @@ _RETAINED_RULES: tuple[_RetainedRule, ...] = (
         ),
     ),
     _RetainedRule(
+        rule="terms research stops when results repeat",
+        document=Path("skills/terms-of-reference-doc/SKILL.md"),
+        section="Phase 0 — Intake and prior art discovery",
+        text=(
+            "Stop searching when a second reworded query returns the same evidence, "
+            "and record what stayed unanswered."
+        ),
+    ),
+    _RetainedRule(
         rule="terms research keeps private details out of queries",
         document=Path("skills/terms-of-reference-doc/SKILL.md"),
         section="Phase 0 — Intake and prior art discovery",
@@ -785,7 +802,12 @@ def _validate_contract_references(skills_root: Path) -> list[str]:
 _HEADING = re.compile(r"^(#{2,6})\s+(\S.*?)\s*$")
 _FENCE = re.compile(r"^\s*(?:```|~~~)")
 _QUOTATION = re.compile(r"^\s*>")
-_DISAVOWAL = re.compile(r"\b(?:no longer|do not|does not|never)\b", re.IGNORECASE)
+_DISAVOWAL = re.compile(
+    r"\b(?:no longer|do not|does not|never"
+    r"|no (?:requirement|obligation|need)|not (?:required|necessary)|need not"
+    r"|optional|ignore|disregard)\b",
+    re.IGNORECASE,
+)
 
 
 def _sections(raw: str) -> dict[str, str]:
@@ -1131,6 +1153,66 @@ def test_an_inverted_credit_limit_is_reported(tmp_path: Path) -> None:
     document.write_text(text, encoding="utf-8")
 
     assert _missing_rules(tmp_path) == [target.rule]
+
+
+_PRIOR_ART_RULES = tuple(
+    rule.rule
+    for rule in _RETAINED_RULES
+    if rule.rule.startswith(("design research ", "terms research ", "users' guide "))
+)
+
+
+@pytest.mark.parametrize("name", _PRIOR_ART_RULES)
+@pytest.mark.parametrize(
+    "disavowal",
+    [
+        "There is no requirement to follow this instruction:",
+        "There is no need to follow this:",
+        "It is not necessary to follow this:",
+        "Agents are not required to follow this:",
+        "Agents need not follow this:",
+        "Following this is optional:",
+        "Ignore this instruction:",
+        "Disregard this instruction:",
+    ],
+)
+def test_a_disavowed_prior_art_rule_is_reported(
+    tmp_path: Path, name: str, disavowal: str
+) -> None:
+    """Disowning a prior-art rule is reported although its wording survives."""
+    _materialise_rule_documents(tmp_path)
+    target = _rule(name)
+    document = tmp_path / target.document
+    text = document.read_text(encoding="utf-8")
+    assert target.text in text
+    document.write_text(
+        text.replace(target.text, f"{disavowal} {target.text}", 1), encoding="utf-8"
+    )
+
+    assert _missing_rules(tmp_path) == [target.rule]
+
+
+@pytest.mark.parametrize(
+    "introduction",
+    [
+        "Follow this instruction:",
+        "This is required even when no index is connected:",
+        "An optional index does not change the duty. Agents must do this:",
+    ],
+)
+def test_an_affirmed_prior_art_rule_is_accepted(
+    tmp_path: Path, introduction: str
+) -> None:
+    """Valid wording before a rule still states it."""
+    _materialise_rule_documents(tmp_path)
+    target = _rule("design research asks before exceeding the Alexandria credit limit")
+    document = tmp_path / target.document
+    text = document.read_text(encoding="utf-8")
+    document.write_text(
+        text.replace(target.text, f"{introduction} {target.text}", 1), encoding="utf-8"
+    )
+
+    assert _missing_rules(tmp_path) == []
 
 
 def test_each_retained_rule_is_individually_detectable(tmp_path: Path) -> None:

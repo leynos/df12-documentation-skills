@@ -4,6 +4,13 @@ All notable changes to the df12 documentation skills are recorded here.
 
 ______________________________________________________________________
 
+## 2026-12-22
+
+- Tell [`terms-of-reference-doc`](skills/terms-of-reference-doc/SKILL.md) when
+  to stop searching for prior art, after a scenario run searched on past
+  repeated results. Record the runs in the
+  [validation document](docs/architecture-contract-validation.md).
+
 ## 2026-12-21
 
 - Extend prior-art research guidance with Firecrawl's Research and Developer

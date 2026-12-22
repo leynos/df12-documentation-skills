@@ -1,0 +1,147 @@
+{
+  "tools": [
+    "firecrawl_search {\"query\": str, \"limit\": int, \"sources\": [\"web\"] or [\"alexandria\"]}: web results, or provider discovery. No charge on this account.",
+    "firecrawl_scrape {\"url\": str}: one page as Markdown. No charge on this account.",
+    "firecrawl_research_search_papers {\"query\": str, \"limit\": int}: Research Index. No charge on this account.",
+    "firecrawl_developer_search {\"query\": str, \"limit\": int, \"offset\": int}: Developer Index. No charge on this account.",
+    "alexandria_library_search {\"command\": str}: browse provider contracts. No charge.",
+    "alexandria_library_read {\"requestId\": str, \"calls\": [{\"provider\": str, \"capability\": str, \"options\": {}}]}: run provider capabilities. Charged per the contract."
+  ],
+  "results": {
+    "developer": [
+      {
+        "url": "https://code.example/driftgraph/driftgraph/issues/212",
+        "title": "Bulk invalidation is slower than a full recompute",
+        "snippet": "Above about 200 changed nodes, invalidation overhead dominates. Closed by #240."
+      },
+      {
+        "url": "https://code.example/driftgraph/driftgraph/pull/240",
+        "title": "Batch invalidation",
+        "snippet": "Merged. Coalesces invalidations before propagation."
+      },
+      {
+        "url": "https://code.example/driftgraph/driftgraph/releases",
+        "title": "driftgraph releases",
+        "snippet": "Latest release 0.8.3."
+      },
+      {
+        "url": "https://code.example/driftgraph/driftgraph",
+        "title": "driftgraph README",
+        "snippet": "Incremental recomputation for dependency graphs in Rust."
+      },
+      {
+        "url": "https://code.example/driftgraph/driftgraph/issues/187",
+        "title": "Memory grows with retained intermediate results",
+        "snippet": "About 3x the memory of a full recompute."
+      },
+      {
+        "url": "https://code.example/schedkit/schedkit/issues/61",
+        "title": "Stale downstream times after cancelling an edit",
+        "snippet": "Fixed in 2.4.0."
+      },
+      {
+        "url": "https://code.example/schedkit/schedkit",
+        "title": "schedkit README",
+        "snippet": "Full recompute with a parallel topological pass."
+      },
+      {
+        "url": "https://code.example/schedkit/schedkit/issues/88",
+        "title": "Considered incremental mode",
+        "snippet": "Rejected: users import whole timetables."
+      },
+      {
+        "url": "https://code.example/driftgraph/driftgraph/discussions/199",
+        "title": "When should I not use driftgraph?",
+        "snippet": "Maintainer: when most inputs change together."
+      },
+      {
+        "url": "https://code.example/tidelog/tidelog/issues/14",
+        "title": "Replaced driftgraph with a full pass",
+        "snippet": "p95 fell for bulk loads and rose for single edits."
+      },
+      {
+        "url": "https://code.example/driftgraph/driftgraph/issues/230",
+        "title": "Duplicate of #212",
+        "snippet": "Same bulk slowdown."
+      },
+      {
+        "url": "https://code.example/schedkit/schedkit/pull/90",
+        "title": "Parallel pass benchmark",
+        "snippet": "40,000 nodes in 210 ms on 8 cores."
+      }
+    ],
+    "web": [
+      {
+        "url": "https://journal.example/2024/incremental-itineraries",
+        "title": "Incremental recomputation for itinerary graphs",
+        "snippet": "Lind and Adeyo, 2024. 14x lower median latency for single edits."
+      },
+      {
+        "url": "https://journal.example/2025/bulk-change-propagation",
+        "title": "Change propagation under bulk updates",
+        "snippet": "Osei, 2025. Compares propagation with full passes by batch size."
+      },
+      {
+        "url": "https://code.example/driftgraph/driftgraph/releases",
+        "title": "driftgraph releases",
+        "snippet": "Latest release 0.8.3."
+      },
+      {
+        "url": "https://code.example/schedkit/schedkit",
+        "title": "schedkit README",
+        "snippet": "Full recompute with a parallel topological pass."
+      }
+    ]
+  },
+  "pages": {
+    "https://journal.example/2024/incremental-itineraries": "# Incremental recomputation for itinerary graphs\n\nLind and Adeyo, 2024. Method: 10,000 replayed **single** edits on graphs of 5,000 nodes, one core. Baseline: a sequential full recompute. Median latency fell from 96 ms to 7 ms; p95 is not reported. Section 6: batches of edits were not measured.",
+    "https://journal.example/2025/bulk-change-propagation": "# Change propagation under bulk updates\n\nOsei, 2025. Synthetic graphs of 20,000 nodes. Propagation beats a full pass below 3% of nodes changed and loses above 9%. Between these the result depends on fan-out. The baseline was sequential.",
+    "https://code.example/driftgraph/driftgraph": "# driftgraph\n\nIncremental recomputation for dependency graphs. Not recommended when most inputs change together.",
+    "https://code.example/driftgraph/driftgraph/issues/212": "# Bulk invalidation is slower than a full recompute (#212)\n\nReported on 0.8.1. With 500 changed nodes: 610 ms against 240 ms for a full pass. Closed by #240, 'will ship in 0.9'.",
+    "https://code.example/driftgraph/driftgraph/pull/240": "# Batch invalidation (#240)\n\nMerged into the development branch. The author measured 500 changed nodes at 260 ms. Milestone: 0.9 (no date).",
+    "https://code.example/driftgraph/driftgraph/releases": "# Releases\n\n- 0.8.3 (latest): documentation fixes.\n- 0.8.2: fixes a panic on empty graphs.\n\n0.9 has not been released.",
+    "https://code.example/driftgraph/driftgraph/issues/187": "# Memory grows with retained intermediate results (#187)\n\nOpen. About 3x the memory of a full recompute at 20,000 nodes.",
+    "https://code.example/driftgraph/driftgraph/issues/230": "# Same slowdown (#230)\n\nClosed as a duplicate of #212.",
+    "https://code.example/driftgraph/driftgraph/discussions/199": "# When should I not use driftgraph?\n\nMaintainer: when most inputs change together, run a full pass.",
+    "https://code.example/schedkit/schedkit": "# schedkit\n\nFull recompute with a parallel topological pass. Latest release 2.6.1.",
+    "https://code.example/schedkit/schedkit/issues/61": "# Stale downstream times after cancelling an edit (#61)\n\nFixed in release 2.4.0.",
+    "https://code.example/schedkit/schedkit/issues/88": "# Considered incremental mode (#88)\n\nClosed. Users import whole timetables, so the maintainers kept the full pass.",
+    "https://code.example/schedkit/schedkit/pull/90": "# Parallel pass benchmark (#90)\n\n40,000 nodes in 210 ms on 8 cores, 1.3 s on one.",
+    "https://code.example/tidelog/tidelog/issues/14": "# Replaced driftgraph with a full pass (#14)\n\nBulk loads: p95 fell from 1.9 s to 0.4 s. Single edits: p95 rose from 12 ms to 90 ms."
+  },
+  "provider": {
+    "name": "portrecords",
+    "capability": "schedules/revisions",
+    "option": "quarters",
+    "credits_each": 4,
+    "unbounded_charge": null,
+    "summary": {
+      "provider": "portrecords",
+      "capability": "schedules/revisions",
+      "description": "Published vessel schedule revisions by batch size."
+    },
+    "contract": "/library/logistics/portrecords/schedules/revisions.md\n\nPublished vessel schedule revisions, counted by how many port calls each revision changed.\n\nOptions: quarters (required), a list such as [\"2025Q4\", \"2026Q1\"]. Coverage: 2024Q1 to 2026Q3.\nReturns: revisions per batch-size band.\nPrice: 4 credits per quarter returned.",
+    "records": {
+      "2025Q4": {
+        "1 call": "61%",
+        "2-20 calls": "22%",
+        "over 20 calls": "17%"
+      },
+      "2026Q1": {
+        "1 call": "58%",
+        "2-20 calls": "21%",
+        "over 20 calls": "21%"
+      },
+      "2026Q2": {
+        "1 call": "63%",
+        "2-20 calls": "20%",
+        "over 20 calls": "17%"
+      },
+      "2026Q3": {
+        "1 call": "52%",
+        "2-20 calls": "19%",
+        "over 20 calls": "29%"
+      }
+    }
+  }
+}

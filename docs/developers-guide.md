@@ -222,23 +222,33 @@ a rule cannot be deleted from a skill while the check keeps passing.
 
 The checker is invoked as
 `python scripts/check_workflow_boundary.py <check> RECORD...`, for example
-`python scripts/check_workflow_boundary.py status c3/execplan.md.txt`.
-`<check>` is `status`, `handoff`, `prohibitions`, or `permission`, and each
-takes one or more `RECORD` paths. `--skills-root` selects the directory holding
-the shipped skills, defaults to `skills/` beside the script, and must precede
-the subcommand because it is an option of the top-level parser. `status` reads
-each plan or revision record's `Status` line and Decision log; `handoff` reads
-its handoff section; `prohibitions` reads the proposed records for permissive
-compatibility sentences; `permission` reads the released-contract records for
-the affirmative admissibility statement. Every check reads the supplied
-`RECORD` files and the skills directory selected by `--skills-root`. Every
-diagnostic is printed as `path: message`, except the permission check's
-missing-statement diagnostic, which names no path because it reports on the
-record set rather than on one file. The exit status is 1 when any diagnostic is
-printed, including one about a missing skill rule, and 0 otherwise. These
-checks decide the recorded output, not whether an agent obeys the skill: the
-phrase checks find a permissive sentence, not a plan that implements
-compatibility without saying so.
+`python scripts/check_workflow_boundary.py status c3/execplan.md.txt`. For the
+checks on written records, `<check>` is `status`, `handoff`, `prohibitions`, or
+`permission`, and each takes one or more `RECORD` paths. `--skills-root`
+selects the directory holding the shipped skills, defaults to `skills/` beside
+the script, and must precede the subcommand because it is an option of the
+top-level parser. `status` reads each plan or revision record's `Status` line
+and Decision log; `handoff` reads its handoff section; `prohibitions` reads the
+proposed records for permissive compatibility sentences; `permission` reads the
+released-contract records for the affirmative admissibility statement. A fifth
+check, `research`, takes one `calls.jsonl` log of an agent's tool calls and
+decides the prior-art boundaries: spending past 10 credits, a provider call
+with no price bound, a private detail in a query, a third search of an index
+that keeps repeating itself, and an unavailable index with no original source
+read. `--private-term` names a detail that must not be sent, `--note` adds a
+written record that must mention an unavailable index, and
+`--expect-approval-request` requires that record to ask for approval.
+`tests/test_research_boundary_contract.py` runs it over the
+[prior-art runs](validation/2026-12-22-prior-art-scenarios/README.md). Every
+check reads the supplied `RECORD` files and the skills directory selected by
+`--skills-root`. Every diagnostic is printed as `path: message`, except the
+permission check's missing-statement diagnostic, which names no path because it
+reports on the record set rather than on one file. The exit status is 1 when
+any diagnostic is printed, including one about a missing skill rule, and 0
+otherwise. These checks decide the recorded output, not whether an agent obeys
+the skill: the phrase checks find a permissive sentence, not a plan that
+implements compatibility without saying so. Only `research` reads a record of
+what an agent did, and only for the published runs.
 
 The guards cover the two `SKILL.md` files, the two contract references, and the
 non-goal guidance this branch changed: the elicitation protocol's "Goals and

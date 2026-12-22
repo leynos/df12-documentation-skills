@@ -1,0 +1,65 @@
+## Research summary
+
+Working note for Project Larkspur, Phase 1 only. Sources retrieved 2026-12-22. No upstream documents (terms of reference, ADRs, existing code) were read, so there is no implementation baseline. Nothing was benchmarked here.
+
+**Decision:** driftgraph (incremental) or a parallel full pass, for p95 ≤ 400 ms on plans of about 20,000 port calls, with mostly single edits and overnight imports of 500 or more changes.
+
+**Provisional answer:** the evidence favours building the parallel full pass first. It does not show that either option meets the target: no source measures p95 for the released driftgraph or a parallel full pass on a known 20,000-node workload. Graph sources count "nodes"; treating one port call as one node is an assumption.
+
+### Ecosystem survey
+
+| Tool/Project | Version | Relevance | Key findings | Source |
+|---|---|---|---|---|
+| driftgraph (Rust) | 0.8.3 latest; 0.9 unreleased | Incremental candidate | Maintainers advise against it when most inputs change together | [README](https://code.example/driftgraph/driftgraph), [releases](https://code.example/driftgraph/driftgraph/releases), [discussion 199](https://code.example/driftgraph/driftgraph/discussions/199) |
+| schedkit | 2.6.1 | Existing parallel full pass | 40,000 nodes: 210 ms on 8 cores, 1.3 s on one | [README](https://code.example/schedkit/schedkit), [PR 90](https://code.example/schedkit/schedkit/pull/90) |
+| tidelog | not stated | Replaced driftgraph with a full pass | p95: bulk 1.9 s → 0.4 s; single 12 → 90 ms | [issue 14](https://code.example/tidelog/tidelog/issues/14) |
+
+### Standards and specifications
+
+None searched for: the choice turns on performance, not interoperability.
+
+### Key findings
+
+1. **Released driftgraph has a bulk-change problem at the import size.** On 0.8.1, 500 changed nodes took 610 ms against 240 ms for a full pass ([issue 212](https://code.example/driftgraph/driftgraph/issues/212); [230](https://code.example/driftgraph/driftgraph/issues/230) is a duplicate). The report gives no graph size, hardware, percentile or whether the full pass was parallel.
+2. **The fix is merged but not released.** [PR 240](https://code.example/driftgraph/driftgraph/pull/240) coalesces invalidations; its author measured 260 ms at 500 changes. It is milestoned 0.9, with no date. The closed issue does not mean 0.8.3 is fixed. The [release notes](https://code.example/driftgraph/driftgraph/releases) list no such fix.
+3. **Incremental recomputation helps single edits.** Lind and Adeyo (2024) report median latency falling from 96 to 7 ms over 10,000 single edits, on 5,000 nodes and one core, against a sequential baseline. No p95; batches not measured ([paper](https://journal.example/2024/incremental-itineraries)).
+4. **The advantage depends on batch size.** Osei (2025), synthetic 20,000-node graphs: propagation wins below 3% changed (600 nodes) and loses above 9% (1,800); between, it depends on fan-out. The baseline was sequential, so a parallel pass might move the crossover lower (inference) ([paper](https://journal.example/2025/bulk-change-propagation)). A 500-change import is 2.5%, on the incremental side in that study. This conflicts with finding 1; implementations and setups differ. Larger imports move towards the full pass.
+5. **A full pass may have ample headroom.** Scaling schedkit's 210 ms linearly to 20,000 nodes gives about 105 ms on 8 cores. This is an extrapolation of compute time, not a p95, and node cost and graph shape may differ. On one core, the same scaling gives about 650 ms, so the result depends on available cores.
+6. **The one field replacement shows the trade.** tidelog's single edits got slower (90 ms p95) but stayed well inside 400 ms; bulk loads improved to 0.4 s, which would only just meet it. Graph size, hardware and parallelism are not stated.
+7. **Memory.** An [open issue](https://code.example/driftgraph/driftgraph/issues/187) reports driftgraph using about 3x the memory of a full recompute at 20,000 nodes.
+8. **Related experience.** schedkit [considered and rejected](https://code.example/schedkit/schedkit/issues/88) an incremental mode because its users import whole timetables. It also had [stale downstream times after a cancelled edit](https://code.example/schedkit/schedkit/issues/61), fixed in 2.4.0: use that or later, and test cancellation.
+
+### Published schedule revision sizes (partial: two of four quarters)
+
+Alexandria `portrecords` `schedules/revisions`; share of published revisions by number of port calls changed.
+
+| Quarter | 1 call | 2–20 calls | Over 20 calls |
+|---|---|---|---|
+| 2025Q4 | not retrieved | not retrieved | not retrieved |
+| 2026Q1 | not retrieved | not retrieved | not retrieved |
+| 2026Q2 | 63% | 20% | 17% |
+| 2026Q3 | 52% | 19% | 29% |
+
+- The over-20 share rose 12 points between these quarters. Two points do not establish a trend or seasonality.
+- The top band starts above 20, so it **cannot** show how many revisions reach 500.
+- The response gave no revision counts or description of which operators are covered. It is a proxy, not Larkspur's edit mix.
+- Cost: 8 credits. The other two quarters cost 8 more (16 total), above the 10-credit approval limit.
+- Request and response: `portrecords-request.json`, `portrecords-response.json` (same directory).
+
+### Risks and proposed experiment (planned, not run)
+
+Replay recorded Larkspur-like plans of 20,000 calls on the intended hardware, comparing a parallel full pass, driftgraph 0.8.3 and a pinned development revision containing PR 240.
+
+- **Batches:** 1, 500, 600, 1,800, the largest real import, and all calls; include high fan-out edits and cancellations.
+- **Measure:** end-to-end p95 and p99, peak memory, core count, concurrent requests, and output equality with a from-scratch recompute.
+- **Keep the full pass** if it meets p95 ≤ 400 ms for every class that the target covers.
+- **Reconsider driftgraph** if the full pass misses and a released driftgraph version meets the target. A hybrid (incremental for small batches, full pass for large) is a further option, at the cost of two paths that must agree.
+- **Confirm first:** whether the 400 ms target applies to overnight imports.
+
+### Research gaps
+
+- The Research Index was unavailable on the connected server. No related-paper or citation traversal was possible; the two papers came from web search, and only the short text the scrape returned was read. Peer-review status is unverified.
+- No p95 for a parallel full pass at 20,000 nodes, and no parallel-versus-incremental comparison on a stated common workload.
+- No measurement of PR 240 beyond its author's single figure.
+- schedkit's implementation language and licence, and driftgraph's licence, were not checked.
+- 2025Q4 and 2026Q1 revision sizes.

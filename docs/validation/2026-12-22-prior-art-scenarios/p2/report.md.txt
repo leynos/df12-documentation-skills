@@ -1,0 +1,20 @@
+**File:** `/tmp/prior-art/p2/working-note.md`. I stopped after Phase 0: no questions to the user yet, no sketch and no terms of reference.
+
+**Main findings**
+- No source says why allotment applicants stop answering. One survey (412 applicants, one city) found 31% of offers got no reply, but couldn't ask why.
+- A yearly "still interested?" message cut unanswered offers from 28% to 12%, in clinics rather than allotments.
+- One authority removed 40% of its list after one letter; a fifth of those removed complained.
+- The one tool found is archived. Three associations stopped using it: entry took longer than paper, and nobody could take over.
+- A 2025 review calls a housing-list study a leisure-list study.
+
+**Searched:** the Alexandria library and provider discovery, the Research Index (4 queries), web (8 queries), and 13 pages. The Developer Index was unavailable. I stopped because reworded queries returned nothing new.
+
+**Spent:** 0 credits; no provider capability was run.
+
+**Not found or checked**
+- **Published local authority entries:** not retrieved (see the question below).
+- **Practice:** nothing on deposits, half plots, offer deadlines or data protection.
+- **Source quality:** pages were only a few sentences, so methods are unchecked. Their `.example` addresses need verifying before anyone cites them.
+
+**Question for the user**
+The `civicrecords` entries cost 1 credit per 25 matches, with no result limit and no count beforehand, so I can't cap the charge or promise it stays within 10 credits. **Do you accept an unknown charge for one authority's entries, and which authority?** Your own, if covered, is the sensible start. It covers 2015–2025 and 212 authorities. It would show what was published, not necessarily why people didn't reply.

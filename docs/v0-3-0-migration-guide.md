@@ -116,6 +116,7 @@ use Alexandria when one provider record can answer a specific question.
   follow-up calls. This is an instruction to the agent, not a billing limit.
 - When an index is unavailable, the skills use accessible publications,
   repositories and release records, and record the coverage gap.
+- Both skills stop searching when further results repeat the same evidence.
 - `tech-design-doc` checks each disputed design choice against the target
   workload. It records a material mismatch as a risk or a measurable experiment.
 - `terms-of-reference-doc` treats external reports as prompts for questions.

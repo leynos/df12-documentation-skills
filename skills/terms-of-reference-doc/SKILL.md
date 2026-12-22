@@ -159,10 +159,12 @@ available, load `firecrawl-mcp` and choose sources to fit the question.
   credits per Alexandria search or proceeding with an unbounded cost.
 
 Use primary publications and project records directly if an index is
-unavailable. Keep private details out of external queries. Record what each
-source shows, whose experience it covers, and what remains to ask. A complaint
-in another project can motivate an interview question. Only evidence about the
-intended users can establish that they share the problem.
+unavailable. Stop searching when a second reworded query returns the same
+evidence, and record what stayed unanswered. Keep private details out of
+external queries. Record what each source shows, whose experience it covers,
+and what remains to ask. A complaint in another project can motivate an
+interview question. Only evidence about the intended users can establish that
+they share the problem.
 
 Produce a working note that catalogues:
 

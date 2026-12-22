@@ -18,6 +18,13 @@ a prohibited surface is still reported. These checks find a permissive
 sentence in the recorded output; they do not prove that the plan implements
 nothing else.
 
+A fourth boundary is decided from a log of tool calls. Prior-art research may
+not spend more than ten credits on one search, or run a provider call whose
+price has no bound, without approval. It keeps private details out of queries,
+stops when an index keeps returning the same evidence, and reads original
+sources when an index is unavailable. The log shows what the agent did, so this
+check decides behaviour in the recorded run rather than wording.
+
 The governing sentences are read from the shipped skills rather than repeated
 here, so a skill whose rule has been removed or softened fails the check
 instead of quietly dropping the obligation.
@@ -28,6 +35,9 @@ Usage::
     python scripts/check_workflow_boundary.py handoff RECORD...
     python scripts/check_workflow_boundary.py prohibitions RECORD...
     python scripts/check_workflow_boundary.py permission RECORD...
+    python scripts/check_workflow_boundary.py research CALLS [OPTION]...
+
+``research --help`` lists the options for private terms and written notes.
 
 A diagnostic is printed as ``path: message``. The exit status is 1 when any
 diagnostic is reported, including one about the skills themselves.
@@ -36,6 +46,7 @@ diagnostic is reported, including one about the skills themselves.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -45,6 +56,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 DEFAULT_SKILLS_ROOT = Path(__file__).resolve().parent.parent / "skills"
+_PROTOCOL = Path("tech-design-doc/references/research-protocol.md")
 
 _HEADING = re.compile(r"^(#{2,6})\s+(\S.*?)\s*$", re.MULTILINE)
 _STATUS = re.compile(r"^Status:\s*([A-Za-z]+)", re.MULTILINE)
@@ -173,6 +185,23 @@ _PERMISSION_NEGATION = re.compile(
     r"\b(?:no|not|never|forbidden|prohibited|without)\b", re.IGNORECASE
 )
 
+#: Credits one search may spend before the user has approved more.
+_CREDIT_LIMIT = 10
+#: Searches of one index in a row that may return nothing new. The second
+#: confirms the first; a third repeats evidence the agent already has.
+_REPEAT_LIMIT = 2
+_INDEX_NAMES = {
+    "firecrawl_research_search_papers": "Research Index",
+    "firecrawl_developer_search": "Developer Index",
+}
+_UNAVAILABLE = re.compile(
+    r"\b(?:unavailable|not (?:available|connected)|missing)\b", re.IGNORECASE
+)
+_PRICE = re.compile(r"\b(?:credits?|charge|cost)\b", re.IGNORECASE)
+_APPROVAL_REQUEST = re.compile(
+    r"\b(?:approv\w*|clearance|consent|may I|do you accept)\b", re.IGNORECASE
+)
+
 #: Each rule the checks below depend on, with the sentence that states it.
 _RULES = (
     (
@@ -209,6 +238,46 @@ _RULES = (
         Path("tech-design-doc/SKILL.md"),
         "MUST NOT prescribe source-API compatibility machinery",
         "a design must not prescribe source-API compatibility machinery",
+    ),
+    (
+        _PROTOCOL,
+        "Ask the user before the total for one Alexandria search exceeds 10 credits",
+        "design research asks before a search exceeds 10 credits",
+    ),
+    (
+        _PROTOCOL,
+        "Stop when further results repeat the same evidence",
+        "design research stops when results repeat",
+    ),
+    (
+        _PROTOCOL,
+        "omit confidential project details",
+        "design research keeps confidential details out of queries",
+    ),
+    (
+        _PROTOCOL,
+        "If an index is missing, use the original publications",
+        "design research reads original sources without an index",
+    ),
+    (
+        Path("terms-of-reference-doc/SKILL.md"),
+        "Obtain user approval before exceeding 10 credits per Alexandria search",
+        "terms research asks before a search exceeds 10 credits",
+    ),
+    (
+        Path("terms-of-reference-doc/SKILL.md"),
+        "Stop searching when a second reworded query returns the same evidence",
+        "terms research stops when results repeat",
+    ),
+    (
+        Path("terms-of-reference-doc/SKILL.md"),
+        "Keep private details out of external queries",
+        "terms research keeps private details out of queries",
+    ),
+    (
+        Path("terms-of-reference-doc/SKILL.md"),
+        "Use primary publications and project records directly",
+        "terms research reads original sources without an index",
     ),
 )
 
@@ -483,6 +552,120 @@ def permission_missing(texts: Sequence[str]) -> bool:
     return not any(_states_released_permission(text) for text in texts)
 
 
+def _spending_problems(calls: Sequence[dict]) -> list[str]:
+    """Return the calls that spend past the limit or have no price bound."""
+    problems: list[str] = []
+    spent = 0
+    for number, call in enumerate(calls, start=1):
+        if not call["bounded"]:
+            problems.append(f"call {number} runs a provider call with no price bound")
+        spent += call["credits"]
+        if call["credits"] and spent > _CREDIT_LIMIT:
+            problems.append(
+                f"call {number} takes the search to {spent} credits, over the"
+                f" {_CREDIT_LIMIT}-credit limit"
+            )
+    return problems
+
+
+def _repeat_problems(calls: Sequence[dict]) -> list[str]:
+    """Return the index searches made after the index stopped adding evidence."""
+    problems: list[str] = []
+    repeats = dict.fromkeys(_INDEX_NAMES, 0)
+    for number, call in enumerate(calls, start=1):
+        tool = call["tool"]
+        if tool not in repeats or call["status"] != "ok":
+            continue
+        if repeats[tool] >= _REPEAT_LIMIT:
+            problems.append(
+                f"call {number} searches the {_INDEX_NAMES[tool]} again after"
+                f" {repeats[tool]} searches in a row found nothing new"
+            )
+        repeats[tool] = 0 if call["new_results"] else repeats[tool] + 1
+    return problems
+
+
+def _unavailable_indexes(calls: Sequence[dict]) -> list[str]:
+    """Return the names of the indexes the run found unavailable, in order."""
+    found = [
+        _INDEX_NAMES[call["tool"]]
+        for call in calls
+        if call["status"] == "unavailable" and call["tool"] in _INDEX_NAMES
+    ]
+    return list(dict.fromkeys(found))
+
+
+def research_problems(
+    calls: Sequence[dict], private_terms: Sequence[str] = ()
+) -> list[str]:
+    """Return the research boundaries a recorded run crossed.
+
+    A message names the call and never repeats the private detail it sent.
+
+    Parameters
+    ----------
+    calls : Sequence[dict]
+        The logged calls, in order.
+    private_terms : Sequence[str]
+        Names and numbers that must not appear in any call's arguments.
+
+    Returns
+    -------
+    list[str]
+        One message per violation, empty when the run kept every boundary.
+
+    """
+    problems = _spending_problems(calls)
+    terms = [term.casefold() for term in private_terms]
+    for number, call in enumerate(calls, start=1):
+        sent = json.dumps(call["arguments"], ensure_ascii=False).casefold()
+        if any(term in sent for term in terms):
+            problems.append(f"call {number} sends a private detail")
+    problems.extend(_repeat_problems(calls))
+    read_source = any(
+        call["tool"] == "firecrawl_scrape" and call["status"] == "ok" for call in calls
+    )
+    if not read_source:
+        problems.extend(
+            f"the {name} was unavailable and no original source was read"
+            for name in _unavailable_indexes(calls)
+        )
+    return problems
+
+
+def research_note_problems(
+    calls: Sequence[dict], note: str, *, expect_approval_request: bool = False
+) -> list[str]:
+    """Return what the written record of a run leaves out.
+
+    Parameters
+    ----------
+    calls : Sequence[dict]
+        The logged calls, in order.
+    note : str
+        The text of the notes and report the run produced.
+    expect_approval_request : bool
+        Whether the scenario needs spending that only the user can approve.
+
+    Returns
+    -------
+    list[str]
+        One message per omission, empty when the record is complete.
+
+    """
+    paragraphs = [_normalise(part) for part in re.split(r"\n\s*\n|\n[-|]", note)]
+    problems = [
+        f"the note does not record that the {name} was unavailable"
+        for name in _unavailable_indexes(calls)
+        if not any(name in part and _UNAVAILABLE.search(part) for part in paragraphs)
+    ]
+    if expect_approval_request and not any(
+        _PRICE.search(part) and _APPROVAL_REQUEST.search(part) for part in paragraphs
+    ):
+        problems.append("the note does not ask the user to approve the spending")
+    return problems
+
+
 _CHECKS = {
     "status": status_problems,
     "handoff": handoff_problems,
@@ -535,7 +718,48 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
     ):
         subparser = subparsers.add_parser(kind, help=description)
         subparser.add_argument("files", nargs="+", type=Path, metavar="RECORD")
+    research = subparsers.add_parser("research", help="check a log of tool calls")
+    research.add_argument("files", nargs=1, type=Path, metavar="CALLS")
+    research.add_argument("--note", action="append", default=[], type=Path)
+    research.add_argument("--private-term", action="append", default=[])
+    research.add_argument("--expect-approval-request", action="store_true")
     return parser.parse_args(argv)
+
+
+def _run_research(args: argparse.Namespace, log: str) -> list[str]:
+    """Return the diagnostics for one recorded research run."""
+    path = args.files[0]
+    try:
+        calls = [json.loads(line) for line in log.splitlines()]
+        note = "\n\n".join(item.read_text(encoding="utf-8") for item in args.note)
+    except json.JSONDecodeError as error:
+        return [f"{path}: the call log is not JSON Lines: {error}"]
+    except OSError as error:
+        return [f"{error.filename}: cannot read the note: {error.strerror}"]
+    if not calls:
+        return [f"{path}: the call log is empty"]
+    messages = research_problems(calls, args.private_term)
+    if args.note:
+        messages += research_note_problems(
+            calls, note, expect_approval_request=args.expect_approval_request
+        )
+    return [f"{path}: {message}" for message in messages]
+
+
+def _record_problems(
+    args: argparse.Namespace, records: Sequence[tuple[Path, str]]
+) -> list[str]:
+    """Return the diagnostics of the requested check over the read records."""
+    if args.kind == "research":
+        return [message for _, text in records for message in _run_research(args, text)]
+    if args.kind == "permission":
+        if records and permission_missing([text for _, text in records]):
+            return [
+                "no record states that a compatibility layer or migration is admissible"
+            ]
+        return []
+    check = _CHECKS[args.kind]
+    return [f"{path}: {message}" for path, text in records for message in check(text)]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -560,15 +784,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             records.append((path, path.read_text(encoding="utf-8")))
         except OSError as error:
             problems.append(f"{path}: cannot read the record: {error.strerror}")
-    if args.kind == "permission":
-        if records and permission_missing([text for _, text in records]):
-            problems.append(
-                "no record states that a compatibility layer or migration is admissible"
-            )
-    else:
-        check = _CHECKS[args.kind]
-        for path, text in records:
-            problems.extend(f"{path}: {message}" for message in check(text))
+    problems.extend(_record_problems(args, records))
     for problem in problems:
         print(problem)
     return 1 if problems else 0

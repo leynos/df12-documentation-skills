@@ -1,0 +1,29 @@
+**File written:** `/tmp/prior-art/p1/research-summary.md`. I stopped after Phase 1.
+
+**Answer so far:** build the parallel full pass first, provisionally. Released driftgraph (0.8.3) lacks the bulk-change fix; a 0.8.1 report shows 610 ms against 240 ms for a full pass at 500 changes. Incremental recomputation does help single edits. Neither option is shown to meet 400 ms p95 on your workload, so the note proposes a replay experiment.
+
+**Revision sizes (only two of your four quarters):**
+
+| Quarter | 1 call | 2–20 | Over 20 |
+|---|---|---|---|
+| 2026Q2 | 63% | 20% | 17% |
+| 2026Q3 | 52% | 19% | 29% |
+
+These bands cannot show how many revisions reach 500 changes.
+
+**Searched:** web, Developer Index and Research Index (unavailable), then read the linked papers, issues, pull requests and READMEs, and the portrecords contract. Queries did not name you or the project, or give your figures. I stopped because further searches mostly repeated these sources; the two new items were a benchmark, now included, and a duplicate issue.
+
+**Spent:** 8 Alexandria credits. Other calls reported no charge.
+
+**Not found:**
+- 2025Q4 and 2026Q1 sizes (not bought)
+- p95 for either approach on a known 20,000-call workload
+- driftgraph 0.9 release date
+- Peer-review status of the two papers, of which I read only short returned text
+
+No upstream project documents or code were read.
+
+**Questions for you:**
+1. May I spend 8 more credits for 2025Q4 and 2026Q1? That makes 16 in total, above the 10-credit limit for one search. The alternative is to rely on the two quarters above.
+2. Does the 400 ms p95 target apply to overnight imports, and how large can they get?
+3. What hardware and core count will this run on?

@@ -49,7 +49,8 @@ SKILL_YAMLLINT_CONFIG := {extends: default, rules: {line-length: disable}}
 PYTHON_TESTS := tests
 # `scripts/uv_gate.py` is the shared-actions helper, vendored byte for byte, so it
 # is not edited here; it ships with complete docstrings, so the gate covers it.
-INTERROGATE_TARGETS ?= $(PYTHON_TESTS) scripts
+INTERROGATE_TARGETS ?= $(PYTHON_TESTS) scripts \
+	docs/validation/2026-12-22-prior-art-scenarios/stand-in
 # Level 2 prints a MISSED row per undocumented definition, which the
 # `interrogate` target fails on: the rounded percentage alone can pass a lone gap.
 INTERROGATE_FLAGS ?= -vv --fail-under 100
