@@ -14,6 +14,11 @@ TERMS = "skills/terms-of-reference-doc/SKILL.md"
 PROMPTS = "skills/terms-of-reference-doc/references/elicitation-protocol.md"
 HANDOFF = "skills/terms-of-reference-doc/references/problem-contract.md"
 
+DETECTOR_GATE = (
+    "Keep the detector proposal and its source outside committed phases "
+    "until `G2` is confirmed and evidence supports the detector idea."
+)
+
 CONTRACTS = {
     (AUTHOR, "1. Gather source material"): (
         "A missing ToR never blocks roadmap authoring.",
@@ -64,8 +69,7 @@ CONTRACTS = {
         ),
     ),
     (STEPS, "Check the resulting phases"): (
-        "Keep the detector proposal and its source outside committed phases",
-        "until `G2` is confirmed and evidence supports the detector idea.",
+        DETECTOR_GATE,
         "If a later accepted ToR names `G1` as `TOR-GOAL-004`",
         "update the consolidation phase reference and retain the mapping.",
         "preserve the proposal pending a scope decision.",
@@ -197,6 +201,23 @@ def test_goal_authority_and_fallback(path: str, heading: str, clause: str) -> No
     broken = re.sub(pattern, mutation, text)
     with pytest.raises(AssertionError, match="Missing rule"):
         _require(broken, heading, clause)
+
+
+@pytest.mark.parametrize(
+    ("original", "replacement"),
+    [
+        ("phases until", "phases. Do not wait until"),
+        ("confirmed and evidence", "confirmed or evidence"),
+    ],
+)
+def test_detector_requires_both_conditions(original: str, replacement: str) -> None:
+    """Reject a reversed gate and a choice between its prerequisites."""
+    text = (ROOT / STEPS).read_text(encoding="utf-8")
+    heading = "Check the resulting phases"
+    _require(text, heading, DETECTOR_GATE)
+    broken = re.sub(r"\s+".join(original.split()), replacement, text)
+    with pytest.raises(AssertionError, match="Missing rule"):
+        _require(broken, heading, DETECTOR_GATE)
 
 
 @pytest.fixture
