@@ -514,6 +514,18 @@ def test_paragraph_interrupting_list_leaves_block_quote(
     )
 
 
+def test_indented_marker_continues_quoted_paragraph_lazily(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An indented marker cannot open a list and continues the paragraph."""
+    _assert_missing(
+        missing_report,
+        "> Example: `text\n    - ` and `references/absent.md`.\n",
+        _report_expected("references/absent.md", line=2),
+        "indented marker broke a lazily continued quoted paragraph",
+    )
+
+
 def test_list_indentation_is_relative_to_its_block_quote(
     missing_report: Callable[..., list[str]],
 ) -> None:

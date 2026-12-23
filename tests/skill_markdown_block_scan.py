@@ -266,10 +266,17 @@ def _is_lazy_paragraph_line(text: str) -> bool:
         return False
     if _THEMATIC_BREAK.match(text):
         return False
-    item = _LIST_ITEM.match(text)
-    if item is not None and _marker_can_interrupt_paragraph(item.group("marker")):
+    if _starts_paragraph_interrupting_list(text):
         return False
     return _BLOCKQUOTE_MARKER.match(text) is None and _fence_match(text) is None
+
+
+def _starts_paragraph_interrupting_list(text: str) -> bool:
+    """Return whether text opens a list that can interrupt a paragraph."""
+    item = _LIST_ITEM.match(text)
+    if item is None or _leading_width(text) >= _CODE_INDENT:
+        return False
+    return _marker_can_interrupt_paragraph(item.group("marker"))
 
 
 def _matching_containers(
