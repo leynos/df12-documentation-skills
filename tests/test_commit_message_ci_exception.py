@@ -19,7 +19,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
@@ -252,6 +252,8 @@ def test_file_backed_ci_command_commits_literal_message(
     assert result.returncode == 0, result.stderr
     assert _revision(repository) != before
     assert _subject(repository) == _FILE_BACKED_SUBJECT
+    diff = _run_git(repository, "diff", "--quiet", "HEAD^", "HEAD")
+    assert diff.returncode == 0, "the CI commit must not change the tree"
 
 
 def test_file_backed_ci_command_refuses_staged_changes(
@@ -272,6 +274,11 @@ def test_file_backed_ci_command_refuses_staged_changes(
 
 @given(state=st.sampled_from(_STAGED_STATES))
 @settings(max_examples=15, deadline=None)
+@example(state="added")
+@example(state="modified")
+@example(state="deleted")
+@example(state="renamed")
+@example(state="mode")
 def test_guarded_ci_commands_refuse_generated_staged_states(state: str) -> None:
     """Generated staged states are refused by both guarded CI commands."""
     inline_command, file_backed_command = _exception_commands()
