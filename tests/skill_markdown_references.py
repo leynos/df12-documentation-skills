@@ -68,26 +68,34 @@ def scan_prose_blocks(
     block_lines: list[tuple[int, str]] = []
     quote_depth: int | None = None
     for item in _unfenced_lines(lines):
-        if item is None:
+        if item is None or not item[1].strip():
             _flush_block(blocks, block_lines)
             quote_depth = None
             continue
-        number, stripped, depth = item
-        if not stripped.strip():
-            _flush_block(blocks, block_lines)
-            quote_depth = None
-            continue
-        if _REFERENCE_DEFINITION.match(stripped) or _HEADING.match(stripped):
-            _flush_block(blocks, block_lines)
-            quote_depth = None
-            blocks.append((stripped, [(0, number)]))
-            continue
-        if quote_depth is not None and depth != quote_depth:
-            _flush_block(blocks, block_lines)
-        quote_depth = depth
-        block_lines.append((number, stripped))
+        quote_depth = _append_prose_line(blocks, block_lines, item, quote_depth)
     _flush_block(blocks, block_lines)
     return blocks
+
+
+def _append_prose_line(
+    blocks: list[tuple[str, list[tuple[int, int]]]],
+    block_lines: list[tuple[int, str]],
+    item: tuple[int, str, int],
+    quote_depth: int | None,
+) -> int:
+    """Append one prose line and return the active blockquote depth."""
+    number, stripped, depth = item
+    standalone_definition = not block_lines and _REFERENCE_DEFINITION.match(stripped)
+    if _HEADING.match(stripped) or standalone_definition:
+        _flush_block(blocks, block_lines)
+        blocks.append((stripped, [(0, number)]))
+        return depth
+    if block_lines and _LIST_ITEM.match(stripped):
+        _flush_block(blocks, block_lines)
+    if quote_depth is not None and depth != quote_depth:
+        _flush_block(blocks, block_lines)
+    block_lines.append((number, stripped))
+    return depth
 
 
 def _unfenced_lines(
@@ -387,6 +395,16 @@ def _find_closing_backticks(line: str, start: int, length: int, end: int) -> int
     return -1
 
 
+def _normalise_code_span(token: str) -> str:
+    """Return code-span content with CommonMark line-break normalisation."""
+    normalised = token.replace("\n", " ")
+    if not normalised.strip():
+        return normalised
+    if normalised.startswith(" ") and normalised.endswith(" "):
+        return normalised[1:-1]
+    return normalised
+
+
 def _code_span_at(
     line: str,
     position: int,
@@ -403,7 +421,10 @@ def _code_span_at(
     closing = _find_closing_backticks(line, run_end, run_end - position, end)
     if closing == -1:
         return None, run_end
-    return line[run_end:closing], closing + (run_end - position)
+    return (
+        _normalise_code_span(line[run_end:closing]),
+        closing + (run_end - position),
+    )
 
 
 def _label_step(line: str, position: int, end: int) -> tuple[int, int]:

@@ -602,6 +602,58 @@ def test_wrapped_code_span_is_scanned(
     )
 
 
+def test_reference_like_line_inside_paragraph_is_not_a_definition(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A reference-like line cannot interrupt an open paragraph or code span."""
+    report = missing_report(
+        markdown="Example: `text\n[guide]: references/absent.md\n`.\n",
+    )
+
+    assert report == [], "reference-like line split an inline code span"
+
+
+def test_sibling_list_items_do_not_share_inline_spans(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A new list item starts a block before inline spans are parsed."""
+    _assert_missing(
+        missing_report,
+        "- Example: `unfinished\n- Read `references/absent-list-item.md`.\n",
+        _report_expected("references/absent-list-item.md", line=2),
+        "sibling list item inherited an unclosed code span",
+    )
+
+
+def _add_wrapped_filename_target(skills_root: Path) -> None:
+    """Create a bundled guide whose name contains a space."""
+    _write(skills_root / "first-skill/references/my guide.md", "# Guide\n")
+
+
+def test_wrapped_code_span_path_normalises_line_breaks(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A wrapped code-span path joins with a space and resolves."""
+    report = missing_report(
+        markdown="Read `references/my\nguide.md`.\n",
+        prepare=_add_wrapped_filename_target,
+    )
+
+    assert report == [], "wrapped code-span path was not normalised"
+
+
+def test_code_span_surrounding_spaces_are_removed(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """CommonMark strips one surrounding space from a code-span token."""
+    _assert_missing(
+        missing_report,
+        "Read ` references/absent-spaced.md `.\n",
+        _report_expected("references/absent-spaced.md"),
+        "surrounding code-span spaces were not stripped",
+    )
+
+
 def test_a_prohibited_prefix_is_reported(tmp_path: Path) -> None:
     """An installation-specific /mnt/skills/ path is reported with its line."""
     skills_root = tmp_path / "skills"

@@ -342,9 +342,10 @@ The supported bundled reference forms are:
   inside an inline code span are not treated as links.
 
 The check joins consecutive prose lines into paragraphs, so wrapped links and
-code spans are parsed as one unit. It reports the source path, line number,
-reference, and missing target. Fenced code blocks, including fenced blocks
-inside block quotes or list items, project output paths, URLs, and the
+code spans are parsed as one unit, with code-span line breaks normalised to
+spaces and one surrounding space removed. It reports the source path, line
+number, reference, and missing target. Fenced code blocks, including fenced
+blocks inside block quotes or list items, project output paths, URLs, and the
 explicitly external ExecPlan template referred to by the installed `execplans`
 skill are excluded; a bundled reference must name an existing file. Add a real
 bundled file and reference it with one of the forms above.
