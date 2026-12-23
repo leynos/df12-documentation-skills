@@ -17,8 +17,8 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from skill_markdown_block_scan import scan_prose_blocks as _scan_prose_blocks
 from skill_markdown_references import MarkdownReference, references_in_block
-from skill_markdown_references import scan_prose_blocks as _scan_prose_blocks
 
 if TYPE_CHECKING:
     from collections.abc import Callable

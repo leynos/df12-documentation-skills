@@ -318,8 +318,10 @@ ______________________________________________________________________
 
 `tests/test_skill_bundled_references.py` checks the paths that skill Markdown
 uses to name bundled files, using the scanner in
-`tests/skill_bundled_reference_scan.py` and its Markdown parser in
-`tests/skill_markdown_references.py`. No skill may contain the
+`tests/skill_bundled_reference_scan.py`, the block scanner in
+`tests/skill_markdown_block_scan.py`, the inline parser in
+`tests/skill_markdown_references.py`, and the destination parser in
+`tests/skill_markdown_destinations.py`. No skill may contain the
 installation-specific `/mnt/skills/` prefix.
 
 The supported bundled reference forms are:
@@ -348,8 +350,10 @@ number, reference, and missing target. Fenced code blocks, including fenced
 blocks inside block quotes or list items, indented code blocks, project output
 paths, URLs, and the explicitly external ExecPlan template referred to by the
 installed `execplans` skill are excluded; a bundled reference must name an
-existing file. Add a real bundled file and reference it with one of the forms
-above.
+existing file. List and block-quote containers preserve their nesting and
+continuation context, list marker padding follows CommonMark rules, and
+indentation columns use four-column tab stops. Add a real bundled file and
+reference it with one of the forms above.
 
 ______________________________________________________________________
 

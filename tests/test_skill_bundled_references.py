@@ -630,6 +630,105 @@ def test_list_item_fences_are_excluded(
             ),
             id="indented-fence-like",
         ),
+        pytest.param(
+            (
+                "- Example:\n\n\tRead `references/absent-list-tab.md`.\n",
+                "references/absent-list-tab.md",
+                3,
+                "tab-indented list continuation was mistaken for indented code",
+            ),
+            id="list-tab-continuation",
+        ),
+        pytest.param(
+            (
+                "-     Example\n\n    Read `references/absent-padding.md`.\n",
+                "references/absent-padding.md",
+                3,
+                "list marker padding was counted as content indentation",
+            ),
+            id="list-marker-padding",
+        ),
+        pytest.param(
+            (
+                (
+                    "- Outer\n"
+                    "  - Inner\n\n"
+                    "  Outer again\n\n"
+                    "    Read `references/absent-nested.md`.\n"
+                ),
+                "references/absent-nested.md",
+                6,
+                "nested list ancestors were lost after dedenting",
+            ),
+            id="nested-list-context",
+        ),
+        pytest.param(
+            (
+                "- Item\ncontinued text\n\n    Read `references/absent-lazy.md`.\n",
+                "references/absent-lazy.md",
+                4,
+                "lazy continuation closed the list context",
+            ),
+            id="lazy-list-continuation",
+        ),
+        pytest.param(
+            (
+                "- Item\n\n  > quoted\n\n    Read `references/absent-quote.md`.\n",
+                "references/absent-quote.md",
+                5,
+                "block quote inside a list reset the list context",
+            ),
+            id="list-blockquote",
+        ),
+        pytest.param(
+            (
+                (
+                    "- Intro\n"
+                    "  2. continuation\n\n"
+                    "    Read `references/absent-nested-marker.md`.\n"
+                ),
+                "references/absent-nested-marker.md",
+                4,
+                "non-one nested ordered marker changed list indentation",
+            ),
+            id="nested-non-one-marker",
+        ),
+        pytest.param(
+            (
+                (
+                    "1. Intro\n\n"
+                    "   Example: `unfinished\n"
+                    "2. Read `references/absent-sibling.md`.\n"
+                ),
+                "references/absent-sibling.md",
+                4,
+                "list membership was lost across a paragraph boundary",
+            ),
+            id="list-membership-across-paragraph",
+        ),
+        pytest.param(
+            (
+                "Intro `unfinished\n01. Read `references/absent-zero.md`.\n",
+                "references/absent-zero.md",
+                2,
+                "leading-zero ordered marker did not interrupt a paragraph",
+            ),
+            id="leading-zero-ordered-marker",
+        ),
+        pytest.param(
+            (
+                (
+                    "- ```markdown\n"
+                    "\tRead `references/inside-tab-fence.md`.\n"
+                    "\t```\n\n"
+                    "Read `references/absent-after-tab-fence.md`.\n"
+                ),
+                "references/absent-after-tab-fence.md",
+                5,
+                "tab-indented list fence did not close or resume",
+            ),
+            id="list-tab-fence",
+        ),
     ],
 )
 def test_excluded_blocks_resume_scanning_after_boundaries(
@@ -742,6 +841,18 @@ def test_quoted_definition_after_paragraph_is_checked(
         "Intro\n> [guide]: references/absent-quoted-definition.md\n> Continued\n",
         _report_expected("references/absent-quoted-definition.md", line=2),
         "quoted definition after a paragraph was not reported",
+    )
+
+
+def test_list_item_reference_definition_is_reported(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A reference definition on a list-item line is checked."""
+    _assert_missing(
+        missing_report,
+        "- [guide]: references/absent.md\n  Read [guide].\n",
+        _report_expected("references/absent.md", line=1),
+        "list-item reference definition was not reported",
     )
 
 
