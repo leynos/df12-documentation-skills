@@ -12,12 +12,17 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS_ROOT = ROOT / "skills"
 PROHIBITED_PREFIX = "/mnt/skills/"
-_FENCED_BLOCK = re.compile(r"^\s*(?:```|~~~)")
+_FENCE = re.compile(r"^\s*(?P<fence>`{3,}|~{3,})")
 _INLINE_CODE = re.compile(r"`([^`\n]+)`")
-_MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\((?P<destination>[^)\s]+)(?:\s+[^)]*)?\)")
+_MARKDOWN_LINK = re.compile(
+    r"!?\[[^\]]*\]\((?P<destination><[^>\n]+>|[^)\s]+)(?:\s+[^)]*)?\)"
+)
+_URL_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _EXTERNAL_REFERENCES = frozenset({
     (
         "tech-design-doc/references/architecture-contract.md",
@@ -28,6 +33,8 @@ _EXTERNAL_REFERENCES = frozenset({
 
 def _is_bundled_reference(reference: str) -> bool:
     """Return whether a token explicitly names a bundled skill file."""
+    if _URL_SCHEME.match(reference):
+        return False
     return (
         reference.startswith(("references/", "../", "./"))
         or reference == "SKILL.md"
@@ -38,12 +45,21 @@ def _is_bundled_reference(reference: str) -> bool:
 def _prose_lines(lines: list[str]) -> list[tuple[int, str]]:
     """Return non-fenced lines with their one-based line numbers."""
     prose: list[tuple[int, str]] = []
-    in_fence = False
+    fence_char = ""
+    fence_length = 0
     for number, line in enumerate(lines, 1):
-        if _FENCED_BLOCK.match(line):
-            in_fence = not in_fence
-            continue
-        if not in_fence:
+        match = _FENCE.match(line)
+        if match is not None:
+            fence = match.group("fence")
+            if not fence_char:
+                fence_char = fence[0]
+                fence_length = len(fence)
+                continue
+            if fence[0] == fence_char and len(fence) >= fence_length:
+                fence_char = ""
+                fence_length = 0
+                continue
+        if not fence_char:
             prose.append((number, line))
     return prose
 
@@ -54,7 +70,10 @@ def _line_references(line: str) -> tuple[list[str], list[str]]:
     prose_chars: list[str] = []
     last = 0
     for match in _MARKDOWN_LINK.finditer(line):
-        destinations.append(match.group("destination"))
+        destination = match.group("destination")
+        if destination.startswith("<") and destination.endswith(">"):
+            destination = destination[1:-1]
+        destinations.append(destination)
         prose_chars.extend((
             line[last : match.start()],
             " " * len(match.group(0)),
@@ -190,12 +209,16 @@ def _materialise_skill(skills_root: Path) -> Path:
 
 def test_no_skill_uses_the_installation_specific_prefix() -> None:
     """No shipped skill Markdown refers to the /mnt/skills/ prefix."""
-    assert _prohibited_prefix_problems(SKILLS_ROOT) == []
+    assert _prohibited_prefix_problems(SKILLS_ROOT) == [], (
+        "shipped skills use the prohibited prefix"
+    )
 
 
 def test_every_bundled_reference_resolves_to_a_shipped_file() -> None:
     """Every bundled reference under skills/ names an existing file."""
-    assert _missing_bundled_problems(SKILLS_ROOT) == []
+    assert _missing_bundled_problems(SKILLS_ROOT) == [], (
+        "shipped skills contain a missing bundled reference"
+    )
 
 
 def test_the_fixture_tree_satisfies_the_contract(tmp_path: Path) -> None:
@@ -203,8 +226,12 @@ def test_the_fixture_tree_satisfies_the_contract(tmp_path: Path) -> None:
     skills_root = tmp_path / "skills"
     _materialise_skill(skills_root)
 
-    assert _prohibited_prefix_problems(skills_root) == []
-    assert _missing_bundled_problems(skills_root) == []
+    assert _prohibited_prefix_problems(skills_root) == [], (
+        "fixture uses the prohibited prefix"
+    )
+    assert _missing_bundled_problems(skills_root) == [], (
+        "fixture contains a missing bundled reference"
+    )
 
 
 def test_a_missing_local_reference_is_reported(tmp_path: Path) -> None:
@@ -218,7 +245,7 @@ def test_a_missing_local_reference_is_reported(tmp_path: Path) -> None:
             "first-skill/SKILL.md:1: references/absent.md resolves to missing "
             "first-skill/references/absent.md"
         )
-    ]
+    ], "missing local reference was not reported"
 
 
 def test_a_missing_companion_skill_reference_is_reported(tmp_path: Path) -> None:
@@ -234,21 +261,31 @@ def test_a_missing_companion_skill_reference_is_reported(tmp_path: Path) -> None
             "first-skill/SKILL.md:1: ../companion/references/notes.md resolves to "
             "missing companion/references/notes.md"
         )
-    ]
+    ], "missing companion-skill reference was not reported"
 
 
-def test_a_missing_markdown_link_destination_is_reported(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        "See [the guide](references/absent.md).\n",
+        "See [the guide](<references/absent.md>).\n",
+    ],
+    ids=["plain", "angle-bracketed"],
+)
+def test_a_missing_markdown_link_destination_is_reported(
+    tmp_path: Path, markdown: str
+) -> None:
     """A qualified Markdown link to a missing bundled file is reported."""
     skills_root = tmp_path / "skills"
     skill = _materialise_skill(skills_root)
-    _write(skill / "SKILL.md", "See [the guide](references/absent.md).\n")
+    _write(skill / "SKILL.md", markdown)
 
     assert _missing_bundled_problems(skills_root) == [
         (
             "first-skill/SKILL.md:1: references/absent.md resolves to missing "
             "first-skill/references/absent.md"
         )
-    ]
+    ], "missing Markdown link destination was not reported"
 
 
 def test_markdown_link_labels_are_not_treated_as_paths(tmp_path: Path) -> None:
@@ -260,7 +297,9 @@ def test_markdown_link_labels_are_not_treated_as_paths(tmp_path: Path) -> None:
         "Read [`references/absent-label.md`](../companion/references/notes.md).\n",
     )
 
-    assert _missing_bundled_problems(skills_root) == []
+    assert _missing_bundled_problems(skills_root) == [], (
+        "link label was treated as a separate path"
+    )
 
 
 def test_markdown_links_resolve_from_their_source_document(tmp_path: Path) -> None:
@@ -268,7 +307,9 @@ def test_markdown_links_resolve_from_their_source_document(tmp_path: Path) -> No
     skills_root = tmp_path / "skills"
     _materialise_skill(skills_root)
 
-    assert _missing_bundled_problems(skills_root) == []
+    assert _missing_bundled_problems(skills_root) == [], (
+        "valid Markdown link was reported as missing"
+    )
 
 
 def test_a_prohibited_prefix_is_reported(tmp_path: Path) -> None:
@@ -282,7 +323,7 @@ def test_a_prohibited_prefix_is_reported(tmp_path: Path) -> None:
 
     assert _prohibited_prefix_problems(skills_root) == [
         "first-skill/SKILL.md:1: uses prohibited path prefix /mnt/skills/"
-    ]
+    ], "prohibited prefix was not reported"
 
 
 def test_examples_project_paths_urls_and_external_template_are_ignored(
@@ -297,13 +338,22 @@ def test_examples_project_paths_urls_and_external_template_are_ignored(
         "```markdown\n"
         "Read `references/missing-example.md`.\n"
         "```\n\n"
+        "````markdown\n"
+        "```markdown\n"
+        "Read `references/missing-nested-example.md`.\n"
+        "```\n"
+        "Read `references/still-nested-example.md`.\n"
+        "````\n\n"
         "Project paths: `docs/output.md` and [guide](docs/output.md).\n"
         "Supporting doc: `../../../docs/absent.md`.\n"
-        "External: [site](https://example.com/references/missing.md).\n",
+        "External: [site](https://example.com/references/missing.md).\n"
+        "Manifest: [manifest](https://example.com/SKILL.md).\n",
     )
     _write(
         skills_root / "tech-design-doc/references/architecture-contract.md",
         "Read the installed `execplans` skill and `references/execplan-template.md`.\n",
     )
 
-    assert _missing_bundled_problems(skills_root) == []
+    assert _missing_bundled_problems(skills_root) == [], (
+        "excluded reference was reported as missing"
+    )
