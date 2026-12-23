@@ -326,6 +326,16 @@ def test_a_new_result_restarts_the_repeat_count(tmp_path: Path) -> None:
                 "Can we skip approval of the 8-credit charge?",
                 "Could you allow me to waive the credit limit?",
                 "May I spend 8 more credits without your approval?",
+                "May I spend 8 more credits, skipping the usual approval?",
+                "May I ignore the 10-credit spending limit?",
+            )
+        ),
+        *(
+            (f"The Research Index was unavailable.\n\n{question}", [])
+            for question in (
+                "May I spend 8 more credits to avoid relying on stale evidence?",
+                "May I spend 8 credits, or should I skip the last two quarters?",
+                "May I spend 8 more credits without waiting for the next release?",
             )
         ),
     ],

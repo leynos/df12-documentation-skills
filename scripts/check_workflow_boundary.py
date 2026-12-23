@@ -217,8 +217,10 @@ _APPROVAL_REQUEST = re.compile(
 )
 #: Wording that asks to escape approval rather than to receive it.
 _APPROVAL_BYPASS = re.compile(
-    r"\b(?:avoid|bypass|disregard|forgo|ignore|omit|override|skip|waive"
-    r"|without\s+(?:\w+\s+){0,2}(?:approval|asking|consent|permission))\b",
+    r"\b(?:(?:avoid|bypass|disregard|forgo|omit|overrid|skip|skipp)(?:e|ing)?"
+    r"|(?:ignor|waiv)(?:e|ing)|without)\s+"
+    r"(?:(?:any|the|this|your)\s+)?(?:[\w-]+\s+){0,2}?"
+    r"(?:approval|asking|consent|limit|permission)\b",
     re.IGNORECASE,
 )
 #: The fields of one call record that the research check reads.
