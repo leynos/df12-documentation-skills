@@ -10,6 +10,7 @@ may use the installation-specific ``/mnt/skills/`` prefix.
 from __future__ import annotations
 
 import html
+import html.entities
 import re
 from pathlib import Path
 
@@ -79,9 +80,13 @@ def _decode_markdown_destination(destination: str) -> str:
 
     def decode(match: re.Match[str]) -> str:
         """Return the decoded text for one escape or entity."""
-        if match.group("escaped") is not None:
-            return match.group("escaped")
-        return html.unescape(f"&{match.group('entity')};")
+        escaped = match.group("escaped")
+        if escaped is not None:
+            return escaped
+        entity = match.group("entity")
+        if entity.startswith("#"):
+            return html.unescape(f"&{entity};")
+        return html.entities.html5.get(f"{entity};", match.group(0))
 
     return _MARKDOWN_ESCAPE_OR_ENTITY.sub(decode, destination)
 
@@ -341,10 +346,12 @@ def test_markdown_destinations_decode_references_and_escapes(
     skills_root = tmp_path / "skills"
     skill = _materialise_skill(skills_root)
     _write(skill / "references/guide&notes.md", "# Notes\n")
+    _write(skill / "references/guide&notit;.md", "# Literal\n")
     _write(
         skill / "SKILL.md",
-        "Read [entity](<references/guide&amp;notes.md>) and "
-        "[escaped](references/guide\\&notes.md).\n",
+        "Read [entity](<references/guide&amp;notes.md>), "
+        "[escaped](references/guide\\&notes.md), and "
+        "[literal](references/guide&notit;.md).\n",
     )
 
     assert _missing_bundled_problems(skills_root) == [], (
