@@ -9,9 +9,12 @@ indentation arithmetic, and code-span extraction.
 from __future__ import annotations
 
 import string
+import tempfile
+from pathlib import Path
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from skill_markdown_block_scan import scan_prose_blocks
 from skill_markdown_destinations import normalize_destination, parse_markdown_link
 from skill_markdown_indentation import (
     _column_width_at,
@@ -19,6 +22,7 @@ from skill_markdown_indentation import (
     _strip_columns,
 )
 from skill_markdown_references import references_in_block
+from skill_reference_support import report_factory
 
 _PLAIN_CHARS = "abcXYZ0123._-/~!$%'*+;=:@|^"
 _PUNCTUATION = string.punctuation
@@ -166,3 +170,161 @@ def test_code_span_requires_equal_backtick_runs(
     assert path_list == expected, (
         "code span extraction did not require equal backtick runs"
     )
+
+
+_FENCE_BODY_ALPHABET = "abcXYZ0123 `./_-"
+_SCANNER_LINES = [
+    "Read `references/alpha.md`.",
+    "Second line `references/beta.md`.",
+    "[guide]: references/guide.md",
+    '  "Title"',
+    "",
+    "# Heading `references/heading.md`.",
+    "---",
+    "===",
+    "~~~",
+    "```",
+    "    indented `references/indented.md`.",
+]
+
+
+_FENCE_SPEC = st.tuples(
+    st.sampled_from(["`", "~"]),
+    st.integers(min_value=3, max_value=6),
+    st.text(alphabet="abcXYZ0123 ", max_size=8),
+    st.integers(min_value=0, max_value=3),
+    st.integers(min_value=0, max_value=3),
+    st.integers(min_value=0, max_value=2),
+)
+
+
+def _fenced_lines(
+    fence_spec: tuple[str, int, str, int, int, int],
+    body: list[str],
+) -> list[str]:
+    """Return Markdown lines around a generated fenced block."""
+    fence_char, length, info, open_indent, close_indent, close_extra = fence_spec
+    fence = fence_char * length
+    opening = " " * open_indent + fence + info
+    closing = " " * close_indent + fence_char * (length + close_extra)
+    body_lines = [f"Read `references/fenced.md` {line}".strip() for line in body]
+    return [
+        "Before `references/before.md`.",
+        opening,
+        *body_lines,
+        closing,
+        "After `references/after.md`.",
+    ]
+
+
+@settings(max_examples=100, deadline=None)
+@given(
+    fence_spec=_FENCE_SPEC,
+    body=st.lists(
+        st.text(alphabet=_FENCE_BODY_ALPHABET, min_size=1, max_size=24),
+        min_size=1,
+        max_size=3,
+    ),
+)
+def test_fenced_content_is_never_scanned_as_prose(
+    fence_spec: tuple[str, int, str, int, int, int],
+    body: list[str],
+) -> None:
+    """A fenced block excludes its body and scanning resumes after its close."""
+    lines = _fenced_lines(fence_spec, body)
+    blocks = scan_prose_blocks(lines)
+    joined = "\n".join(text for text, _ in blocks)
+
+    assert "references/fenced.md" not in joined, (
+        "fenced block content was scanned as prose"
+    )
+    assert "references/before.md" in joined, "prose before the fence was lost"
+    assert "references/after.md" in joined, "prose after the fence was lost"
+
+
+@settings(max_examples=100, deadline=None)
+@given(lines=st.lists(st.sampled_from(_SCANNER_LINES), max_size=8))
+def test_prose_block_line_maps_match_sources(lines: list[str]) -> None:
+    """Every offset maps to a unique physical line and its source text."""
+    blocks = scan_prose_blocks(lines)
+    seen: set[int] = set()
+    for text, line_map in blocks:
+        assert line_map, "prose block has no line map"
+        assert line_map[0][0] == 0, "block line map did not start at offset zero"
+        offsets = [offset for offset, _ in line_map]
+        numbers = [number for _, number in line_map]
+        assert offsets == sorted(offsets), "block line offsets were not ascending"
+        assert numbers == sorted(numbers), "block line numbers were not ascending"
+        for offset, number in line_map:
+            assert 1 <= number <= len(lines), "line map named a missing line"
+            assert number not in seen, "physical line appeared in multiple blocks"
+            seen.add(number)
+            source = lines[number - 1]
+            end = offset + len(source)
+            assert text[offset:end] == source, (
+                "block offset did not map back to its source line"
+            )
+
+
+@settings(max_examples=100, deadline=None)
+@given(
+    tokens=st.lists(
+        st.sampled_from([
+            "`references/a.md`",
+            "[a](references/b.md)",
+            "plain words",
+            "`references/c.md`",
+        ]),
+        min_size=1,
+        max_size=8,
+    ),
+)
+def test_references_are_ordered_by_source_offset(tokens: list[str]) -> None:
+    """References in one prose block are returned in ascending offset order."""
+    text = " ".join(tokens)
+    references = references_in_block(text)
+
+    offsets = [reference.offset for reference in references]
+    assert offsets == sorted(offsets), "references were not ordered by source offset"
+    assert all(0 <= offset < len(text) for offset in offsets), (
+        "reference offset fell outside the block text"
+    )
+
+
+@settings(max_examples=100, deadline=None)
+@given(numbers=st.lists(st.integers(min_value=0, max_value=5), min_size=1, max_size=6))
+def test_diagnostics_are_ordered_by_physical_line(numbers: list[int]) -> None:
+    """Missing-bundled diagnostics follow the order of physical lines."""
+    markdown = "".join(
+        f"Read `references/absent-{number}.md`.\n\n" for number in numbers
+    )
+    with tempfile.TemporaryDirectory() as directory:
+        report = report_factory(Path(directory))(markdown=markdown)
+    reported_lines = [int(entry.split(":")[1]) for entry in report]
+
+    assert reported_lines == sorted(reported_lines), (
+        "missing-reference diagnostics were not ordered by physical line"
+    )
+
+
+@settings(max_examples=100, deadline=None)
+@given(
+    opener=st.sampled_from(['"', "'", "("]),
+    content=st.text(alphabet="abcXYZ0123 ._-", max_size=12),
+    indent=st.integers(min_value=0, max_value=3),
+)
+def test_definition_title_line_is_not_scanned_as_prose(
+    opener: str,
+    content: str,
+    indent: int,
+) -> None:
+    """A generated title on the following line stays in its definition."""
+    closer = {'"': '"', "'": "'", "(": ")"}[opener]
+    title_line = (
+        " " * indent + opener + f"See `references/title-only.md` {content}" + closer
+    )
+    markdown = f"[guide]: references/guide.md\n{title_line}\n\nRead [guide].\n"
+    with tempfile.TemporaryDirectory() as directory:
+        report = report_factory(Path(directory))(markdown=markdown)
+
+    assert report == [], "definition title line was scanned as prose"

@@ -366,8 +366,11 @@ indentation, and a definition-like line cannot interrupt an existing paragraph.
 Lazy paragraph continuations preserve their containers unless an unindented
 paragraph-interrupting list marker opens a new block, thematic breaks and
 headings act as standalone block boundaries, setext underlines end the heading
-paragraph, and diagnostics follow source order. Add a real bundled file and
-reference it with one of the forms above.
+paragraph, and diagnostics follow source order. The property tests in
+`tests/test_skill_markdown_properties.py` also assert that fenced content is
+never scanned as prose, that prose block line maps match their source lines,
+and that references and diagnostics preserve source order. Add a real bundled
+file and reference it with one of the forms above.
 
 ______________________________________________________________________
 
