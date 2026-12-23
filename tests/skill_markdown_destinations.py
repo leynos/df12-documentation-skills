@@ -41,7 +41,19 @@ def _decode_markdown_destination(destination: str) -> str:
 
 
 def normalize_destination(destination: str) -> str:
-    """Return a destination without angle brackets and with Markdown decoded."""
+    """Return a destination without angle brackets and with Markdown decoded.
+
+    Parameters
+    ----------
+    destination : str
+        Raw Markdown link destination, optionally enclosed in angle brackets.
+
+    Returns
+    -------
+    str
+        Destination with angle brackets removed, Markdown escapes decoded, and
+        character references decoded where recognised.
+    """
     if destination.startswith("<") and destination.endswith(">"):
         destination = destination[1:-1]
     return _decode_markdown_destination(destination)
@@ -94,7 +106,7 @@ def _find_title_end(line: str, start: int) -> int:
         return -1
     for match in pattern.finditer(line, start + 1):
         delimiter = match.group()
-        if delimiter == "\\":
+        if delimiter.startswith("\\"):
             continue
         if delimiter == "(":
             return -1
@@ -146,7 +158,22 @@ def _after_optional_title(line: str, start: int) -> int | None:
 
 
 def parse_markdown_link(line: str, start: int) -> tuple[str, int, int] | None:
-    """Return a link destination, next position, and destination offset."""
+    """Return a link destination, next position, and destination offset.
+
+    Parameters
+    ----------
+    line : str
+        The Markdown text containing the link.
+    start : int
+        The position immediately after the opening parenthesis of the link.
+
+    Returns
+    -------
+    tuple[str, int, int] | None
+        A tuple of the normalized destination, the position after the closing
+        parenthesis, and the offset where the destination starts, or ``None``
+        when no valid destination and optional title are present.
+    """
     parsed = _parse_link_destination(line, start)
     if parsed is None:
         return None

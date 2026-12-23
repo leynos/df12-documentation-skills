@@ -729,6 +729,66 @@ def test_list_item_fences_are_excluded(
             ),
             id="list-tab-fence",
         ),
+        pytest.param(
+            (
+                (
+                    "- Outer\n"
+                    "  - Inner\n\n"
+                    "  Outer again\n\n"
+                    "    Read `references/absent-nested-lazy.md`.\n"
+                ),
+                "references/absent-nested-lazy.md",
+                6,
+                "nested list ancestor was lost during lazy continuation",
+            ),
+            id="nested-list-lazy",
+        ),
+        pytest.param(
+            (
+                (
+                    "- Outer\n"
+                    "  - Inner\n"
+                    "continued\n\n"
+                    "      Read `references/absent-nested-inner-lazy.md`.\n"
+                ),
+                "references/absent-nested-inner-lazy.md",
+                5,
+                "nested list continuation was excluded as code",
+            ),
+            id="nested-list-inner-lazy",
+        ),
+        pytest.param(
+            (
+                "> [guide](\nreferences/absent-quoted-lazy.md)\n",
+                "references/absent-quoted-lazy.md",
+                2,
+                "lazy block-quote continuation split a wrapped link",
+            ),
+            id="lazy-blockquote",
+        ),
+        pytest.param(
+            (
+                (
+                    "- Item\n"
+                    "***\n"
+                    "    Read `references/indented-after-break.md`.\n\n"
+                    "Read `references/absent-after-break.md`.\n"
+                ),
+                "references/absent-after-break.md",
+                5,
+                "thematic break did not end the list",
+            ),
+            id="thematic-break",
+        ),
+        pytest.param(
+            (
+                ">\tRead `references/absent-quote-tab.md`.\n",
+                "references/absent-quote-tab.md",
+                1,
+                "tab after block quote marker was treated as indented code",
+            ),
+            id="quote-tab",
+        ),
     ],
 )
 def test_excluded_blocks_resume_scanning_after_boundaries(
@@ -844,6 +904,18 @@ def test_quoted_definition_after_paragraph_is_checked(
     )
 
 
+def test_wrapped_reference_definition_is_reported(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A reference definition wrapped before its destination is checked."""
+    _assert_missing(
+        missing_report,
+        "[guide]:\n  references/absent.md\nRead [guide].\n",
+        _report_expected("references/absent.md", line=1),
+        "wrapped reference definition was not reported",
+    )
+
+
 def test_list_item_reference_definition_is_reported(
     missing_report: Callable[..., list[str]],
 ) -> None:
@@ -853,6 +925,35 @@ def test_list_item_reference_definition_is_reported(
         "- [guide]: references/absent.md\n  Read [guide].\n",
         _report_expected("references/absent.md", line=1),
         "list-item reference definition was not reported",
+    )
+
+
+def test_nested_list_tab_fence_is_excluded(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A fence in a tab-indented nested list item is excluded."""
+    _assert_missing(
+        missing_report,
+        (
+            "- -\t```text\n"
+            "    Read `references/inside-nested-tab-fence.md`.\n"
+            "    ```\n\n"
+            "Read `references/absent-after-nested-tab-fence.md`.\n"
+        ),
+        _report_expected("references/absent-after-nested-tab-fence.md", line=5),
+        "nested list tab fence did not exclude or resume",
+    )
+
+
+def test_escaped_quote_in_link_title_is_checked(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An escaped quote inside a link title does not end the title early."""
+    _assert_missing(
+        missing_report,
+        'Read [guide](references/absent-title.md "a \\"quoted\\" title").\n',
+        _report_expected("references/absent-title.md", line=1),
+        "escaped quote in link title hid the destination",
     )
 
 
