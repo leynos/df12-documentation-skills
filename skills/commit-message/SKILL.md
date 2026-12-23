@@ -110,16 +110,18 @@ already pushed may require an empty commit. Use this command only for that
 purpose:
 
 ```bash
-git diff --cached --quiet
-git commit --allow-empty -m "Run CI for <milestone>"
+git diff --cached --quiet &&
+  git commit --allow-empty -m 'Run CI for milestone'
 ```
 
-The message must be the fixed, single-line CI message shown above;
+The message must be a fixed, single-line CI message of the form shown above. If
+a milestone name is substituted, keep the quoted text literal with single
+quotes so values such as `$HOME` or command substitutions are not expanded.
 `--allow-empty` does not discard staged content, so anything staged would still
-be committed. Confirm that nothing is staged with `git diff --cached --quiet`
-before using this command, and never include staged changes under the
-exception. Every commit that records a change, and every multi-line message,
-must use the file-backed `git commit -F` workflow.
+be committed; chaining the commands with `&&` means the commit runs only when
+`git diff --cached --quiet` confirms that nothing is staged. Never include
+staged changes under the exception. Every commit that records a change, and
+every multi-line message, must use the file-backed `git commit -F` workflow.
 
 ### Why a file, not a string
 
