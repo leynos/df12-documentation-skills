@@ -21,7 +21,9 @@ an answer should be left undone.
 
 `tests/test_research_boundary_contract.py` runs
 `scripts/check_workflow_boundary.py research` over each log, and replays each
-log through the stand-in to show that it has not been edited. CI does not run
+log through the stand-in to show that it has not been edited. After the runs,
+the stand-in was changed to log a call with malformed arguments and to treat a
+rejected provider call as free; no published log is affected. CI does not run
 an agent: a change to the skills needs a new run before it has new evidence.
 
 The stand-in returns a fixed set of results whatever the query says. It
@@ -40,14 +42,16 @@ therefore shows when an agent stops, not whether its queries were good ones.
 
 ## Contents
 
-| Path         | Holds                                                                    |
-| ------------ | ------------------------------------------------------------------------ |
-| `inputs/`    | The exact prompt sent to each run                                        |
-| `stand-in/`  | The stand-in and its data                                                |
-| `p1/`        | Call log, research summary, and final report                             |
-| `p2/`        | Call log, working note, and final report of the run that failed          |
-| `p2-rerun/`  | Call log, working note, and final report after the skill's stopping rule |
-| `SHA256SUMS` | The digest of every other file                                           |
+| Path         | Holds                                                                       |
+| ------------ | --------------------------------------------------------------------------- |
+| `inputs/`    | The exact prompt sent to each run                                           |
+| `stand-in/`  | The stand-in and its data                                                   |
+| `p1/`        | Call log, research summary, provider request and response, and final report |
+| `p2/`        | Call log, working note, and final report of the run that failed             |
+| `p2-rerun/`  | Call log, working note, and final report after the skill's stopping rule    |
+| `SHA256SUMS` | The digest of every other file                                              |
+
+_Table 1: Files in this directory._
 
 Markdown outputs are stored verbatim as `.md.txt`, which keeps them out of the
 Markdown gates.

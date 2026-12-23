@@ -1152,7 +1152,9 @@ def test_an_inverted_credit_limit_is_reported(tmp_path: Path) -> None:
     )
     document.write_text(text, encoding="utf-8")
 
-    assert _missing_rules(tmp_path) == [target.rule]
+    missing = _missing_rules(tmp_path)
+
+    assert missing == [target.rule], f"expected {target.rule!r}, got {missing}"
 
 
 _PRIOR_ART_RULES = tuple(
@@ -1184,12 +1186,14 @@ def test_a_disavowed_prior_art_rule_is_reported(
     target = _rule(name)
     document = tmp_path / target.document
     text = document.read_text(encoding="utf-8")
-    assert target.text in text
+    assert target.text in text, f"{target.document} no longer states {name!r}"
     document.write_text(
         text.replace(target.text, f"{disavowal} {target.text}", 1), encoding="utf-8"
     )
 
-    assert _missing_rules(tmp_path) == [target.rule]
+    missing = _missing_rules(tmp_path)
+
+    assert missing == [target.rule], f"{disavowal!r} before {name!r} gave {missing}"
 
 
 @pytest.mark.parametrize(
@@ -1212,7 +1216,9 @@ def test_an_affirmed_prior_art_rule_is_accepted(
         text.replace(target.text, f"{introduction} {target.text}", 1), encoding="utf-8"
     )
 
-    assert _missing_rules(tmp_path) == []
+    missing = _missing_rules(tmp_path)
+
+    assert missing == [], f"{introduction!r} made these rules missing: {missing}"
 
 
 def test_each_retained_rule_is_individually_detectable(tmp_path: Path) -> None:

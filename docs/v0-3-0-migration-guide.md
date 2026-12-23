@@ -105,15 +105,13 @@ handles single-writer queues well, but its ordering assumptions need testing
 for multiple writers.
 ```
 
-### Research indexes and paid provider searches
+### Research indexes and provider records
 
 When the Firecrawl MCP server is connected, both skills use its Research Index
 for published studies and its Developer Index for implementation reports. They
-use Alexandria when one provider record can answer a specific question.
+use Alexandria when one provider record can answer a specific question;
+[section 3](#3-approve-paid-alexandria-searches) covers its cost.
 
-- Expect a request for approval before one Alexandria search exceeds 10
-  credits, or when its cost cannot be bounded. The total covers batches and
-  follow-up calls. This is an instruction to the agent, not a billing limit.
 - When an index is unavailable, the skills use accessible publications,
   repositories and release records, and record the coverage gap.
 - Both skills stop searching when further results repeat the same evidence.
@@ -122,7 +120,15 @@ use Alexandria when one provider record can answer a specific question.
 - `terms-of-reference-doc` treats external reports as prompts for questions.
   Only evidence about the intended users shows that they share the problem.
 
-## 3. Review document structure and prompts
+## 3. Approve paid Alexandria searches
+
+Decide who answers when a skill asks to spend Firecrawl credits. Expect a
+request for approval before one Alexandria search exceeds 10 credits, or when
+its cost cannot be bounded. The total covers batches and follow-up calls. This
+is an instruction to the agent, not a billing limit. The agent should not run
+that search until someone approves it.
+
+## 4. Review document structure and prompts
 
 Terms-of-reference prompts no longer ask whether the work is commercially
 timely or what an imagined competitor would ship. They ask what prompted the
@@ -137,7 +143,7 @@ applies the anti-cosplay rule to obligations the document creates. Remove a
 proposed gate that changes no decision, assurance, or required outcome;
 preserve sourced obligations and flag disputed ones.
 
-## 4. Use `release-notes` for GitHub release bodies
+## 5. Use `release-notes` for GitHub release bodies
 
 [`release-notes`](../skills/release-notes/SKILL.md) compiles a reader-facing
 narrative from the release-tagged source, the relevant comparison range,
@@ -181,7 +187,8 @@ after explicit authorization.
 - [ ] Replace "Market context" with "Existing solutions and prior art".
 - [ ] Research prior art regardless of commercial intent and record what each
   finding teaches.
-- [ ] Decide who approves Alexandria searches above 10 credits.
+- [ ] Decide who approves Alexandria searches that would exceed 10 credits or
+  whose cost cannot be bounded.
 - [ ] Reframe background and success criteria for learning and non-commercial
   projects.
 - [ ] Keep stakeholder mapping tables only where they clarify concerns or

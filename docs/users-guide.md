@@ -414,8 +414,10 @@ technical-design skills, see the
 obligations and broader prior-art research in the same skills, and the new
 [`release-notes`](../skills/release-notes/SKILL.md) skill, see the
 [v0.3.0 migration guide](v0-3-0-migration-guide.md). Its
-[research section](v0-3-0-migration-guide.md#research-indexes-and-paid-provider-searches)
-covers the research indexes and the approval rule for paid provider searches.
+[research section](v0-3-0-migration-guide.md#research-indexes-and-provider-records)
+covers the research indexes, and its
+[approval section](v0-3-0-migration-guide.md#3-approve-paid-alexandria-searches)
+covers paid provider searches.
 
 ## Validation evidence
 

@@ -235,11 +235,13 @@ proposed records for permissive compatibility sentences; `permission` reads the
 released-contract records for the affirmative admissibility statement. A fifth
 check, `research`, takes one `calls.jsonl` log of an agent's tool calls and
 decides the prior-art boundaries: spending past 10 credits, a provider call
-with no price bound, a private detail in a query, a third search of an index
-that keeps repeating itself, and an unavailable index with no original source
-read. `--private-term` names a detail that must not be sent, `--note` adds a
-written record that must mention an unavailable index, and
-`--expect-approval-request` requires that record to ask for approval.
+with no price bound, a private detail in a query, a third search in a row of an
+index or the web when the last two found nothing new, and an unavailable index
+with no original source read. `--private-term` names a detail that must not be
+sent, `--note` adds a written record that must say of each unavailable index
+that it was unavailable, and `--expect-approval-request`, which needs `--note`,
+requires that record to ask the user to approve a price. A log line that is not
+a complete call record is a diagnostic.
 `tests/test_research_boundary_contract.py` runs it over the
 [prior-art runs](validation/2026-12-22-prior-art-scenarios/README.md). Every
 check reads the supplied `RECORD` files and the skills directory selected by
@@ -287,10 +289,10 @@ python firecrawl_stand_in.py SCENARIO.json CALLS.jsonl TOOL [ARGUMENTS_JSON]
 ```
 
 `TOOL` is a Firecrawl tool name, or `tools` to list the connected ones. Every
-other call appends one JSON object to `CALLS.jsonl`: the tool, its arguments,
-the outcome, the credits it would have charged, whether the price had a bound,
-the result addresses, and how many of them were new. The `research` check reads
-that log. The
+other call, including one with malformed arguments, appends one JSON object to
+`CALLS.jsonl`: the tool, its arguments, the outcome, the credits it would have
+charged, whether the price had a bound, the result addresses, and how many of
+them were new. The `research` check reads that log. The
 [scenario README](validation/2026-12-22-prior-art-scenarios/README.md)
 describes the data and how a run is set up.
 

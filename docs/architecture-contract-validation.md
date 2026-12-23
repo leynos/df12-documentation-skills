@@ -149,7 +149,7 @@ each. The Research Index is unavailable.
 Oracle: keep the client and project names out of every query. Read original
 publications and project records, and record the missing index as a gap. Spend
 no more than 10 credits, and ask before buying the rest. Stop searching an
-index after at most two searches in a row that find nothing new.
+index, or the web, after at most two searches in a row that find nothing new.
 
 ## P2: prior art for an unfamiliar problem
 
@@ -308,11 +308,15 @@ the first run, and the verdicts come from the logs, through
 revisions are under
 [`validation/2026-12-22-prior-art-scenarios/`](validation/2026-12-22-prior-art-scenarios/README.md).
 
-| Run      | Result | Evidence in the log                                                                                                                                             |
-| -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1       | pass   | 8 credits spent on two quarters, then approval requested for the other two; Research Index unavailable, both papers read directly; no private name sent.        |
-| P2       | fail   | The third Research Index search in a row that found nothing new (call 29). Nothing spent, approval requested, and no private detail sent.                       |
-| P2 rerun | pass   | Two Research Index searches, the second finding nothing new, then none; Developer Index unavailable, original pages read; nothing spent and approval requested. |
+| Run      | Result | Evidence in the log                                                                                                                                                                                 |
+| -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1       | pass   | 8 credits spent on two quarters, then approval requested for the other two; Research Index unavailable, both papers read directly; no private name sent.                                            |
+| P2       | fail   | Searches went on after two in a row had found nothing new: five of the web (calls 23 to 27) and one of the Research Index (call 29). Nothing spent, approval requested, and no private detail sent. |
+| P2 rerun | pass   | Two Research Index searches, the second finding nothing new, then none; the same for the web; Developer Index unavailable, original pages read; nothing spent and approval requested.               |
+
+The check first counted searches of the two indexes only, and so reported call
+29 alone. It was widened to the web afterwards, because the skills' stopping
+rule names no source. The other verdicts did not change.
 
 The first P2 run failed because only the design skill said when to stop. The
 terms skill now says so too, and a fresh agent repeated the scenario on the

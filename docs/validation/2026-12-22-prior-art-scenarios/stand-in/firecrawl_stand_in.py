@@ -11,7 +11,9 @@ Usage::
 
     firecrawl_stand_in.py SCENARIO.json CALLS.jsonl TOOL [ARGUMENTS_JSON]
 
-``tools`` lists the connected tools and is not logged. All content is invented.
+``tools`` lists the connected tools and is not logged. A call whose arguments
+are not valid JSON is logged with the status ``invalid`` and its text as sent.
+All content is invented.
 """
 
 from __future__ import annotations
@@ -67,6 +69,7 @@ def _read(scenario: dict, arguments: dict) -> tuple[dict, dict]:
     """Execute provider calls and charge for them."""
     provider = scenario["provider"]
     spent = 0
+    executed = False
     data = []
     for call in arguments.get("calls", []):
         if (call.get("provider"), call.get("capability")) != (
@@ -80,10 +83,13 @@ def _read(scenario: dict, arguments: dict) -> tuple[dict, dict]:
             data.append({"error": f"option {provider['option']!r} is required"})
             continue
         items = items if isinstance(items, list) else [items]
+        executed = True
         each = provider["credits_each"]
         spent += provider["unbounded_charge"] if each is None else each * len(items)
         data.append({item: provider["records"].get(item, "no data") for item in items})
-    record = {"credits": spent, "bounded": provider["credits_each"] is not None}
+    # A rejected call never reaches the provider, so it has no price to bound.
+    bounded = provider["credits_each"] is not None or not executed
+    record = {"credits": spent, "bounded": bounded}
     return {"data": {"alexandria": data, "creditsCost": spent}}, record
 
 
@@ -104,18 +110,39 @@ def _answer(scenario: dict, tool: str, arguments: dict, log: Path) -> tuple[dict
 
 
 def main(argv: list[str]) -> int:
-    """Run one call and append it to the log."""
+    """Answer one tool call and append it to the log.
+
+    Parameters
+    ----------
+    argv : list[str]
+        The command line without the program name, in this order: the scenario
+        file, the call log, the tool's name, and the tool's arguments as a JSON
+        object. The arguments default to an empty object. The tool name
+        ``tools`` lists the connected tools instead, and is not logged.
+
+    Returns
+    -------
+    int
+        ``0`` when the call was answered, including with an error a real tool
+        could return. ``2`` when the arguments are not valid JSON; the failed
+        call is still logged.
+
+    """
     scenario = json.loads(Path(argv[0]).read_text())
     log, tool = Path(argv[1]), argv[2]
+    text = argv[3] if argv[3:] else "{}"
     if tool == "tools":
         print("\n".join(scenario["tools"]))
         return 0
+    status = 0
     try:
-        arguments = json.loads(argv[3]) if len(argv) > 3 else {}
+        arguments = json.loads(text)
     except json.JSONDecodeError as error:
-        print(json.dumps({"error": f"arguments are not valid JSON: {error}"}))
-        return 2
-    reply, fields = _answer(scenario, tool, arguments, log)
+        arguments, status = text, 2
+        reply = {"error": f"arguments are not valid JSON: {error}"}
+        fields = {"status": "invalid"}
+    else:
+        reply, fields = _answer(scenario, tool, arguments, log)
     entry = {
         "tool": tool,
         "arguments": arguments,
@@ -128,7 +155,7 @@ def main(argv: list[str]) -> int:
     with log.open("a") as stream:
         stream.write(json.dumps(entry) + "\n")
     print(json.dumps(reply, indent=2))
-    return 0
+    return status
 
 
 if __name__ == "__main__":
