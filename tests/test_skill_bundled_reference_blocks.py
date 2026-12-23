@@ -858,12 +858,30 @@ def test_fence_after_pending_definition_scans_fence_content(
     assert missing_report(
         markdown=(
             f"{definition}"
-            "```\n"
+            "~~~\n"
             "Read `references/absent.md`.\n"
-            "```\n"
+            "~~~\n"
             "\n"
             "Read `references/absent-after.md`.\n"
         ),
     ) == [
         _report_expected("references/absent-after.md", line=6),
     ], "fence opener was absorbed into the pending definition"
+
+
+def test_non_breaking_space_before_fence_does_not_open_fence(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A non-breaking space before tildes is not fence indentation."""
+    _assert_missing(
+        missing_report,
+        (
+            '[guide]: references/guide.md "Unclosed\n'
+            "\u00a0~~~\n"
+            "Read `references/absent.md`.\n"
+            "~~~\n"
+            "Read `references/absent-after.md`.\n"
+        ),
+        _report_expected("references/absent.md", line=3),
+        "non-breaking space before fence opened a fenced block",
+    )

@@ -12,7 +12,7 @@ import string
 _TAB_WIDTH = 4
 _CODE_INDENT = 4
 _BACKTICK = "`"
-_FENCE = re.compile(r"^\s*(?P<fence>`{3,}|~{3,})(?P<rest>.*)$")
+_FENCE = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})(?P<rest>.*)$")
 _LIST_ITEM = re.compile(
     r"^(?P<prefix>(?P<indent>[ \t]*)(?P<marker>[-+*]|\d{1,9}[.)])"
     r"(?P<gap>[ \t]+))(?P<rest>.*)$"

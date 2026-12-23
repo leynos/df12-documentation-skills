@@ -361,7 +361,8 @@ or place a single-line or multiline title on the same or a following line, a
 definition title line ends the definition so following indented code stays
 excluded, an invalid or incomplete optional title leaves the completed
 definition intact and is scanned as prose, a fence opener ends a pending
-definition, and a definition-like line cannot interrupt an existing paragraph.
+definition, fences and definition markers accept only space and tab
+indentation, and a definition-like line cannot interrupt an existing paragraph.
 Lazy paragraph continuations preserve their containers unless an unindented
 paragraph-interrupting list marker opens a new block, thematic breaks and
 headings act as standalone block boundaries, setext underlines end the heading
