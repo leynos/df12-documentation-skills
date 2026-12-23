@@ -353,11 +353,13 @@ blocks inside block quotes or list items, indented code blocks, project output
 paths, URLs, and the explicitly external ExecPlan template referred to by the
 installed `execplans` skill are excluded; a bundled reference must name an
 existing file. List and block-quote containers preserve their nesting and
-continuation context, list marker padding follows CommonMark rules, indentation
-columns use four-column tab stops, reference definitions may wrap before their
-destination, lazy paragraph continuations preserve their containers, and
-thematic breaks and headings end paragraphs. Add a real bundled file and
-reference it with one of the forms above.
+continuation context, list indentation is measured relative to its enclosing
+container, list marker padding follows CommonMark rules, indentation columns
+use four-column tab stops, reference definitions may wrap before their
+destination and include a following title line, lazy paragraph continuations
+preserve their containers unless a paragraph-interrupting list marker opens a
+new block, and thematic breaks and headings act as standalone block boundaries.
+Add a real bundled file and reference it with one of the forms above.
 
 ______________________________________________________________________
 

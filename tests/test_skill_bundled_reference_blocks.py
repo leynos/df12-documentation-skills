@@ -1,0 +1,578 @@
+"""Contract: bundled-reference scanning across block boundaries.
+
+Fenced examples, indented code, list and block-quote containers, and reference
+definitions must not hide or invent bundled references in shipped skills.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import pytest
+from skill_reference_support import (
+    assert_missing as _assert_missing,
+)
+from skill_reference_support import (
+    report_expected as _report_expected,
+)
+from skill_reference_support import (
+    report_factory,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+
+@pytest.fixture
+def missing_report(tmp_path: Path) -> Callable[..., list[str]]:
+    """Return a factory that reports problems for a fixture skill tree."""
+    return report_factory(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("marker", "indent"),
+    [("-", "  "), ("1.", "   ")],
+    ids=["bullet-list", "ordered-list"],
+)
+def test_list_item_fences_are_excluded(
+    missing_report: Callable[..., list[str]],
+    marker: str,
+    indent: str,
+) -> None:
+    """Fences opened in list items are excluded and scanning resumes."""
+    _assert_missing(
+        missing_report,
+        (
+            f"{marker} ```markdown\n"
+            f"{indent}Read `references/inside-list-example.md`.\n"
+            f"{indent}```\n\n"
+            "Read `references/absent-after-list.md`.\n"
+        ),
+        _report_expected("references/absent-after-list.md", line=5),
+        "list-item fence did not hide its example or resume scanning",
+    )
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(
+            (
+                (
+                    "- ```markdown\n"
+                    "  Read `references/inside-unclosed-list.md`.\n"
+                    "Read `references/absent-after-list-exit.md`.\n"
+                ),
+                "references/absent-after-list-exit.md",
+                3,
+                "line after a list-item exit was not scanned",
+            ),
+            id="list-fence-exit",
+        ),
+        pytest.param(
+            (
+                (
+                    "Example:\n\n"
+                    "    Read `references/indented-example.md`.\n\n"
+                    "Read `references/absent-after-indented-code.md`.\n"
+                ),
+                "references/absent-after-indented-code.md",
+                5,
+                "indented code block was not excluded or scanning did not resume",
+            ),
+            id="indented-code",
+        ),
+        pytest.param(
+            (
+                "- Example:\n\n    Read `references/absent-list-continuation.md`.\n",
+                "references/absent-list-continuation.md",
+                3,
+                "list continuation paragraph was mistaken for indented code",
+            ),
+            id="list-continuation",
+        ),
+        pytest.param(
+            (
+                (
+                    "- Example:\n\n"
+                    "      Read `references/inside-list-code.md`.\n\n"
+                    "Read `references/absent-after-list-code.md`.\n"
+                ),
+                "references/absent-after-list-code.md",
+                5,
+                "indented code inside a list was scanned",
+            ),
+            id="list-indented-code",
+        ),
+        pytest.param(
+            (
+                (
+                    "Example:\n\n"
+                    "    ```text\n"
+                    "    Read `references/hidden-indented.md`.\n"
+                    "Read `references/absent-after-indented-fence.md`.\n"
+                ),
+                "references/absent-after-indented-fence.md",
+                5,
+                "indented fence-like code hid a later reference",
+            ),
+            id="indented-fence-like",
+        ),
+        pytest.param(
+            (
+                "- Example:\n\n\tRead `references/absent-list-tab.md`.\n",
+                "references/absent-list-tab.md",
+                3,
+                "tab-indented list continuation was mistaken for indented code",
+            ),
+            id="list-tab-continuation",
+        ),
+        pytest.param(
+            (
+                "-     Example\n\n    Read `references/absent-padding.md`.\n",
+                "references/absent-padding.md",
+                3,
+                "list marker padding was counted as content indentation",
+            ),
+            id="list-marker-padding",
+        ),
+        pytest.param(
+            (
+                (
+                    "- Outer\n"
+                    "  - Inner\n\n"
+                    "  Outer again\n\n"
+                    "    Read `references/absent-nested.md`.\n"
+                ),
+                "references/absent-nested.md",
+                6,
+                "nested list ancestors were lost after dedenting",
+            ),
+            id="nested-list-context",
+        ),
+        pytest.param(
+            (
+                "- Item\ncontinued text\n\n    Read `references/absent-lazy.md`.\n",
+                "references/absent-lazy.md",
+                4,
+                "lazy continuation closed the list context",
+            ),
+            id="lazy-list-continuation",
+        ),
+        pytest.param(
+            (
+                "- Item\n\n  > quoted\n\n    Read `references/absent-quote.md`.\n",
+                "references/absent-quote.md",
+                5,
+                "block quote inside a list reset the list context",
+            ),
+            id="list-blockquote",
+        ),
+        pytest.param(
+            (
+                (
+                    "- Intro\n"
+                    "  2. continuation\n\n"
+                    "    Read `references/absent-nested-marker.md`.\n"
+                ),
+                "references/absent-nested-marker.md",
+                4,
+                "non-one nested ordered marker changed list indentation",
+            ),
+            id="nested-non-one-marker",
+        ),
+        pytest.param(
+            (
+                (
+                    "1. Intro\n\n"
+                    "   Example: `unfinished\n"
+                    "2. Read `references/absent-sibling.md`.\n"
+                ),
+                "references/absent-sibling.md",
+                4,
+                "list membership was lost across a paragraph boundary",
+            ),
+            id="list-membership-across-paragraph",
+        ),
+        pytest.param(
+            (
+                "Intro `unfinished\n01. Read `references/absent-zero.md`.\n",
+                "references/absent-zero.md",
+                2,
+                "leading-zero ordered marker did not interrupt a paragraph",
+            ),
+            id="leading-zero-ordered-marker",
+        ),
+        pytest.param(
+            (
+                (
+                    "- ```markdown\n"
+                    "\tRead `references/inside-tab-fence.md`.\n"
+                    "\t```\n\n"
+                    "Read `references/absent-after-tab-fence.md`.\n"
+                ),
+                "references/absent-after-tab-fence.md",
+                5,
+                "tab-indented list fence did not close or resume",
+            ),
+            id="list-tab-fence",
+        ),
+        pytest.param(
+            (
+                (
+                    "- Outer\n"
+                    "  - Inner\n\n"
+                    "  Outer again\n\n"
+                    "    Read `references/absent-nested-lazy.md`.\n"
+                ),
+                "references/absent-nested-lazy.md",
+                6,
+                "nested list ancestor was lost during lazy continuation",
+            ),
+            id="nested-list-lazy",
+        ),
+        pytest.param(
+            (
+                (
+                    "- Outer\n"
+                    "  - Inner\n"
+                    "continued\n\n"
+                    "      Read `references/absent-nested-inner-lazy.md`.\n"
+                ),
+                "references/absent-nested-inner-lazy.md",
+                5,
+                "nested list continuation was excluded as code",
+            ),
+            id="nested-list-inner-lazy",
+        ),
+        pytest.param(
+            (
+                "> [guide](\nreferences/absent-quoted-lazy.md)\n",
+                "references/absent-quoted-lazy.md",
+                2,
+                "lazy block-quote continuation split a wrapped link",
+            ),
+            id="lazy-blockquote",
+        ),
+        pytest.param(
+            (
+                (
+                    "- Item\n"
+                    "***\n"
+                    "    Read `references/indented-after-break.md`.\n\n"
+                    "Read `references/absent-after-break.md`.\n"
+                ),
+                "references/absent-after-break.md",
+                5,
+                "thematic break did not end the list",
+            ),
+            id="thematic-break",
+        ),
+        pytest.param(
+            (
+                ">\tRead `references/absent-quote-tab.md`.\n",
+                "references/absent-quote-tab.md",
+                1,
+                "tab after block quote marker was treated as indented code",
+            ),
+            id="quote-tab",
+        ),
+        pytest.param(
+            (
+                "- Example: `unfinished\n- Read `references/absent-list-item.md`.\n",
+                "references/absent-list-item.md",
+                2,
+                "sibling list item inherited an unclosed code span",
+            ),
+            id="sibling-bullet",
+        ),
+        pytest.param(
+            (
+                (
+                    "1. Example: `unfinished\n"
+                    "2. Read `references/absent-ordered-item.md`.\n"
+                ),
+                "references/absent-ordered-item.md",
+                2,
+                "ordered list item inherited an unclosed code span",
+            ),
+            id="sibling-ordered",
+        ),
+        pytest.param(
+            (
+                "[guide]:\n  references/absent-wrapped-def.md\nRead [guide].\n",
+                "references/absent-wrapped-def.md",
+                1,
+                "wrapped reference definition was not reported",
+            ),
+            id="wrapped-definition",
+        ),
+        pytest.param(
+            (
+                "- [guide]: references/absent-list-def.md\n  Read [guide].\n",
+                "references/absent-list-def.md",
+                1,
+                "list-item reference definition was not reported",
+            ),
+            id="list-definition",
+        ),
+    ],
+)
+def test_excluded_blocks_resume_scanning_after_boundaries(
+    missing_report: Callable[..., list[str]],
+    case: tuple[str, str, int, str],
+) -> None:
+    """Indented code, list exits and continuations scan correctly."""
+    markdown, reference, line, message = case
+    _assert_missing(
+        missing_report,
+        markdown,
+        _report_expected(reference, line=line),
+        message,
+    )
+
+
+def test_scanning_resumes_after_a_bare_closing_fence(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A bare fence closes an example, while an info string stays content."""
+    _assert_missing(
+        missing_report,
+        (
+            "# First\n\n"
+            "```markdown\n"
+            "Read `references/missing-example.md`.\n"
+            "```python\n"
+            "Read `references/missing-info-line-example.md`.\n"
+            "```\n"
+            "Read `references/missing-after.md`.\n"
+        ),
+        _report_expected("references/missing-after.md", line=8),
+        "reference after the closing fence was not reported",
+    )
+
+
+def test_quoted_fenced_examples_are_excluded(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """Fences inside block quotes are excluded and scanning resumes."""
+    report = missing_report(
+        markdown=(
+            "# First\n\n"
+            "> ```markdown\n"
+            "> Read `references/missing-quoted-example.md`.\n"
+            "> ```\n"
+            "> Read `references/missing-quoted-prose.md`.\n"
+            "Read `references/missing-after-quote.md`.\n"
+        ),
+    )
+
+    assert report == [
+        _report_expected("references/missing-quoted-prose.md", line=6),
+        _report_expected("references/missing-after-quote.md", line=7),
+    ], "quoted fenced example was not excluded or scanning did not resume"
+
+
+def test_blockquote_exit_closes_a_fenced_example(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A line ending a quoted fenced example is still scanned."""
+    _assert_missing(
+        missing_report,
+        "> ```text\n> example\nRead `references/absent-after-quote-exit.md`.\n",
+        _report_expected("references/absent-after-quote-exit.md", line=3),
+        "line after block quote exit was not scanned",
+    )
+
+
+def test_backtick_in_backtick_fence_info_does_not_open_fence(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A backtick info string is a paragraph, not a backtick fence."""
+    _assert_missing(
+        missing_report,
+        (
+            "```example``` shows the syntax.\n"
+            "Read `references/absent-after-invalid-fence.md`.\n"
+        ),
+        _report_expected("references/absent-after-invalid-fence.md", line=2),
+        "invalid backtick fence hid a later reference",
+    )
+
+
+def test_tilde_fence_allows_backticks_in_info_string(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A tilde fence with a backtick in its info string remains a fence."""
+    _assert_missing(
+        missing_report,
+        (
+            "~~~example` info\n"
+            "Read `references/hidden-tilde.md`.\n"
+            "~~~\n"
+            "Read `references/absent-after-tilde.md`.\n"
+        ),
+        _report_expected("references/absent-after-tilde.md", line=4),
+        "tilde fence did not hide its fenced example",
+    )
+
+
+@pytest.mark.parametrize(
+    ("markdown", "reference", "message"),
+    [
+        pytest.param(
+            "See [the detailed\nguide](references/absent-wrapped.md).\n",
+            "references/absent-wrapped.md",
+            "wrapped link destination was not reported",
+            id="link-label",
+        ),
+        pytest.param(
+            "Example: `text\n` and `references/absent-wrapped-span.md`.\n",
+            "references/absent-wrapped-span.md",
+            "wrapped code span reference was not reported",
+            id="code-span",
+        ),
+    ],
+)
+def test_wrapped_links_and_code_spans_are_scanned(
+    missing_report: Callable[..., list[str]],
+    markdown: str,
+    reference: str,
+    message: str,
+) -> None:
+    """Links and code spans wrapped onto a second line are parsed whole."""
+    _assert_missing(
+        missing_report,
+        markdown,
+        _report_expected(reference, line=2),
+        message,
+    )
+
+
+def test_reference_like_line_inside_paragraph_is_not_a_definition(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A reference-like line cannot interrupt an open paragraph or code span."""
+    report = missing_report(
+        markdown="Example: `text\n[guide]: references/absent.md\n`.\n",
+    )
+
+    assert report == [], "reference-like line split an inline code span"
+
+
+def test_non_one_ordered_marker_does_not_interrupt_paragraph(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An ordered marker other than 1 cannot interrupt paragraph text."""
+    _assert_missing(
+        missing_report,
+        "Read `references/my\n2. guide.md`.\n",
+        _report_expected("references/my 2. guide.md", line=1),
+        "ordered marker split a wrapped code span",
+    )
+
+
+def test_quoted_definition_after_paragraph_is_checked(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A blockquote boundary flushes a paragraph before a definition."""
+    _assert_missing(
+        missing_report,
+        "Intro\n> [guide]: references/absent-quoted-definition.md\n> Continued\n",
+        _report_expected("references/absent-quoted-definition.md", line=2),
+        "quoted definition after a paragraph was not reported",
+    )
+
+
+def test_wrapped_definition_title_is_not_scanned_as_prose(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A title line after a wrapped destination stays in the definition."""
+    _assert_missing(
+        missing_report,
+        (
+            "[guide]:\n"
+            "  references/absent.md\n"
+            '  "See `references/title-only.md`"\n'
+            "Read [guide].\n"
+        ),
+        _report_expected("references/absent.md", line=1),
+        "wrapped definition title leaked into prose",
+    )
+
+
+def test_paragraph_interrupting_list_leaves_block_quote(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A paragraph-interrupting list marker starts a new top-level list."""
+    _assert_missing(
+        missing_report,
+        "> Quote\n- Item\n\n    Read `references/absent-list.md`.\n",
+        _report_expected("references/absent-list.md", line=4),
+        "list marker outside a block quote was retained inside it",
+    )
+
+
+def test_list_indentation_is_relative_to_its_block_quote(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A fenced example in a quoted list is excluded across quote indents."""
+    _assert_missing(
+        missing_report,
+        (
+            "   > - ```text\n"
+            ">   Read `references/inside-example.md`.\n"
+            ">   ```\n"
+            "> Read `references/absent-after.md`.\n"
+        ),
+        _report_expected("references/absent-after.md", line=4),
+        "relative list indentation broke a quoted fence",
+    )
+
+
+@pytest.mark.parametrize("break_line", ["* * *", "- - -", "---", "___"])
+def test_thematic_break_boundaries_preserve_prose_and_definitions(
+    missing_report: Callable[..., list[str]],
+    break_line: str,
+) -> None:
+    """A thematic break flushes prose and lets definitions start fresh."""
+    markdown = (
+        f"`unfinished\n{break_line}\nRead `references/absent-prose.md`.\n\n"
+        f"`x\n{break_line}\n[g]: references/absent-def.md\n\n"
+        f"`y\n{break_line}\n[h]:\n  references/absent-wrapped.md\n"
+    )
+    assert missing_report(markdown=markdown) == [
+        _report_expected("references/absent-prose.md", line=3),
+        _report_expected("references/absent-def.md", line=7),
+        _report_expected("references/absent-wrapped.md", line=11),
+    ], "thematic break did not act as a standalone block boundary"
+
+
+def test_nested_list_tab_fence_is_excluded(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A fence in a tab-indented nested list item is excluded."""
+    _assert_missing(
+        missing_report,
+        (
+            "- -\t```text\n"
+            "    Read `references/inside-nested-tab-fence.md`.\n"
+            "    ```\n\n"
+            "Read `references/absent-after-nested-tab-fence.md`.\n"
+        ),
+        _report_expected("references/absent-after-nested-tab-fence.md", line=5),
+        "nested list tab fence did not exclude or resume",
+    )
+
+
+def test_escaped_quote_in_link_title_is_checked(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An escaped quote inside a link title does not end the title early."""
+    _assert_missing(
+        missing_report,
+        'Read [guide](references/absent-title.md "a \\"quoted\\" title").\n',
+        _report_expected("references/absent-title.md", line=1),
+        "escaped quote in link title hid the destination",
+    )

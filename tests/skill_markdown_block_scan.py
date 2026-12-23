@@ -18,6 +18,7 @@ from skill_markdown_indentation import (
     _leading_width,
     _list_content_indent,
     _list_item_content,
+    _marker_can_interrupt_paragraph,
     _marker_is_blocked,
     _normalize_leading_tabs,
     _strip_columns,
@@ -83,7 +84,7 @@ def scan_prose_blocks(
 
 
 class _Container(NamedTuple):
-    """An open block container and its content column."""
+    """An open block container and its indentation from its parent content."""
 
     kind: str
     column: int
@@ -178,9 +179,32 @@ def _wrapped_definition(
         offset += len(following.text) + 1
         joined = "\n".join(parts)
         if _REFERENCE_DEFINITION.match(joined):
+            title = _definition_title(items, position + 1, first, joined)
+            if title is not None:
+                text, number = title
+                return (
+                    f"{joined}\n{text}",
+                    [*line_map, (offset, number)],
+                    position + 2,
+                )
             return joined, line_map, position + 1
         position += 1
     return None
+
+
+def _definition_title(
+    items: Sequence[_ProseLine | None],
+    position: int,
+    first: _ProseLine,
+    joined: str,
+) -> tuple[str, int] | None:
+    """Return a title line completing a wrapped reference definition."""
+    title = _definition_continuation(items, position, first)
+    if title is None:
+        return None
+    if _REFERENCE_DEFINITION.match(f"{joined}\n{title.text}") is None:
+        return None
+    return title.text, title.number
 
 
 def _definition_continuation(
@@ -211,10 +235,13 @@ def _append_prose_line(
     if block_lines and item.starts_list_item:
         _flush_block(blocks, block_lines)
     definition = None if block_lines else _reference_definition_text(item.text)
-    if _HEADING.match(item.text) or definition is not None:
+    if _HEADING.match(item.text) or _THEMATIC_BREAK.match(item.text):
         _flush_block(blocks, block_lines)
-        text = definition if definition is not None else item.text
-        blocks.append((text, [(0, item.number)]))
+        blocks.append((item.text, [(0, item.number)]))
+        return item.quote_depth
+    if definition is not None:
+        _flush_block(blocks, block_lines)
+        blocks.append((definition, [(0, item.number)]))
         return item.quote_depth
     block_lines.append((item.number, item.text))
     return item.quote_depth
@@ -238,6 +265,9 @@ def _is_lazy_paragraph_line(text: str) -> bool:
     if not text.strip() or _HEADING.match(text):
         return False
     if _THEMATIC_BREAK.match(text):
+        return False
+    item = _LIST_ITEM.match(text)
+    if item is not None and _marker_can_interrupt_paragraph(item.group("marker")):
         return False
     return _BLOCKQUOTE_MARKER.match(text) is None and _fence_match(text) is None
 
@@ -301,9 +331,9 @@ def _match_container(
     if not remaining.strip():
         context.matched.append(container)
         return remaining, base
-    if base + _leading_width(remaining) >= container.column:
-        remaining = _strip_columns(remaining, container.column - base)
-        base = container.column
+    if _leading_width(remaining) >= container.column:
+        remaining = _strip_columns(remaining, container.column, base)
+        base += container.column
         context.matched.append(container)
         return _normalize_leading_tabs(remaining, base), base
     if _leading_width(remaining) < _CODE_INDENT and _LIST_ITEM.match(remaining):
@@ -408,7 +438,7 @@ def _open_containers(
         if item is None:
             break
         next_column, remaining = item
-        opened.append(_Container("list", next_column))
+        opened.append(_Container("list", next_column - base))
         base = next_column
         starts_list_item = True
         opened_any = True
