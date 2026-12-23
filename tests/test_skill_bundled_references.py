@@ -291,20 +291,25 @@ def _materialise_skill(skills_root: Path) -> Path:
     return skill
 
 
-def _missing_report(
-    tmp_path: Path,
-    *,
-    markdown: str | None = None,
-    prepare: Callable[[Path], None] | None = None,
-) -> list[str]:
-    """Return bundled-reference problems for a fixture skill tree."""
-    skills_root = tmp_path / "skills"
-    skill = _materialise_skill(skills_root)
-    if prepare is not None:
-        prepare(skills_root)
-    if markdown is not None:
-        _write(skill / "SKILL.md", markdown)
-    return _missing_bundled_problems(skills_root)
+@pytest.fixture
+def missing_report(tmp_path: Path) -> Callable[..., list[str]]:
+    """Return a factory that reports problems for a fixture skill tree."""
+
+    def report(
+        *,
+        markdown: str | None = None,
+        prepare: Callable[[Path], None] | None = None,
+    ) -> list[str]:
+        """Write a fixture skill tree and return its reference problems."""
+        skills_root = tmp_path / "skills"
+        skill = _materialise_skill(skills_root)
+        if prepare is not None:
+            prepare(skills_root)
+        if markdown is not None:
+            _write(skill / "SKILL.md", markdown)
+        return _missing_bundled_problems(skills_root)
+
+    return report
 
 
 def _report_expected(report: str, line: int = 1) -> str:
@@ -349,10 +354,11 @@ def test_the_fixture_tree_satisfies_the_contract(tmp_path: Path) -> None:
     )
 
 
-def test_a_missing_local_reference_is_reported(tmp_path: Path) -> None:
+def test_a_missing_local_reference_is_reported(
+    missing_report: Callable[..., list[str]],
+) -> None:
     """An inline references/ path that does not exist is reported."""
-    report = _missing_report(
-        tmp_path,
+    report = missing_report(
         markdown="Read `references/absent.md`.\n",
     )
 
@@ -361,10 +367,11 @@ def test_a_missing_local_reference_is_reported(tmp_path: Path) -> None:
     )
 
 
-def test_a_missing_companion_skill_reference_is_reported(tmp_path: Path) -> None:
+def test_a_missing_companion_skill_reference_is_reported(
+    missing_report: Callable[..., list[str]],
+) -> None:
     """An inline ../ path into a companion skill must resolve inside skills/."""
-    report = _missing_report(
-        tmp_path,
+    report = missing_report(
         markdown="Read `../companion/references/notes.md`.\n",
         prepare=_remove_companion_notes,
     )
@@ -386,10 +393,10 @@ def test_a_missing_companion_skill_reference_is_reported(tmp_path: Path) -> None
     ids=["plain", "angle-bracketed"],
 )
 def test_a_missing_markdown_link_destination_is_reported(
-    tmp_path: Path, markdown: str
+    missing_report: Callable[..., list[str]], markdown: str
 ) -> None:
     """A qualified Markdown link to a missing bundled file is reported."""
-    report = _missing_report(tmp_path, markdown=markdown)
+    report = missing_report(markdown=markdown)
 
     assert report == [_report_expected("references/absent.md")], (
         "missing Markdown link destination was not reported"
@@ -411,10 +418,10 @@ def test_a_missing_markdown_link_destination_is_reported(
     ids=["link-label", "inline-code-example"],
 )
 def test_excluded_markdown_constructs_do_not_report_missing(
-    tmp_path: Path, markdown: str, message: str
+    missing_report: Callable[..., list[str]], markdown: str, message: str
 ) -> None:
     """Labels and inline examples do not yield false positives."""
-    report = _missing_report(tmp_path, markdown=markdown)
+    report = missing_report(markdown=markdown)
 
     assert report == [], message
 
@@ -427,11 +434,10 @@ def _add_decoded_targets(skills_root: Path) -> None:
 
 
 def test_markdown_destinations_decode_references_and_escapes(
-    tmp_path: Path,
+    missing_report: Callable[..., list[str]],
 ) -> None:
     """Markdown character references and escapes resolve to the named file."""
-    report = _missing_report(
-        tmp_path,
+    report = missing_report(
         markdown=(
             "Read [entity](<references/guide&amp;notes.md>), "
             "[escaped](references/guide\\&notes.md), and "
@@ -443,10 +449,11 @@ def test_markdown_destinations_decode_references_and_escapes(
     assert report == [], "decoded Markdown destination was reported as missing"
 
 
-def test_an_escaped_backtick_does_not_open_a_code_span(tmp_path: Path) -> None:
+def test_an_escaped_backtick_does_not_open_a_code_span(
+    missing_report: Callable[..., list[str]],
+) -> None:
     """An escaped backtick leaves the following link in the reference scan."""
-    report = _missing_report(
-        tmp_path,
+    report = missing_report(
         markdown="Example: \\` [guide](references/absent.md) and `literal`.\n",
     )
 
@@ -456,11 +463,10 @@ def test_an_escaped_backtick_does_not_open_a_code_span(tmp_path: Path) -> None:
 
 
 def test_a_closing_backtick_run_must_match_the_opening_length(
-    tmp_path: Path,
+    missing_report: Callable[..., list[str]],
 ) -> None:
     """A longer backtick run does not close a shorter code span."""
-    report = _missing_report(
-        tmp_path,
+    report = missing_report(
         markdown="Example: ``code ``` sample`` [guide](references/absent.md) `tail`.\n",
     )
 
@@ -469,10 +475,11 @@ def test_a_closing_backtick_run_must_match_the_opening_length(
     )
 
 
-def test_reference_style_link_destination_is_reported(tmp_path: Path) -> None:
+def test_reference_style_link_destination_is_reported(
+    missing_report: Callable[..., list[str]],
+) -> None:
     """A qualified reference-style link definition is checked."""
-    report = _missing_report(
-        tmp_path,
+    report = missing_report(
         markdown="See [the guide][guide].\n\n[guide]: references/absent.md\n",
     )
 
@@ -481,10 +488,11 @@ def test_reference_style_link_destination_is_reported(tmp_path: Path) -> None:
     )
 
 
-def test_reference_like_prose_still_scans_inline_links(tmp_path: Path) -> None:
+def test_reference_like_prose_still_scans_inline_links(
+    missing_report: Callable[..., list[str]],
+) -> None:
     """Trailing prose makes a reference-like line a paragraph, not a definition."""
-    report = _missing_report(
-        tmp_path,
+    report = missing_report(
         markdown="[note]: references/guide.md and [guide](references/absent.md).\n",
     )
 
@@ -493,10 +501,11 @@ def test_reference_like_prose_still_scans_inline_links(tmp_path: Path) -> None:
     )
 
 
-def test_reference_title_with_escaped_quote_is_checked(tmp_path: Path) -> None:
+def test_reference_title_with_escaped_quote_is_checked(
+    missing_report: Callable[..., list[str]],
+) -> None:
     """A reference definition title may contain an escaped quote."""
-    report = _missing_report(
-        tmp_path,
+    report = missing_report(
         markdown='[guide]: references/absent.md "a \\"quoted\\" title"\n',
     )
 
@@ -505,10 +514,11 @@ def test_reference_title_with_escaped_quote_is_checked(tmp_path: Path) -> None:
     )
 
 
-def test_footnote_content_is_scanned_for_references(tmp_path: Path) -> None:
+def test_footnote_content_is_scanned_for_references(
+    missing_report: Callable[..., list[str]],
+) -> None:
     """A footnote body is not mistaken for a reference definition."""
-    report = _missing_report(
-        tmp_path,
+    report = missing_report(
         markdown="A note.[^1]\n\n[^1]: Read [guide](references/absent.md).\n",
     )
 
@@ -517,10 +527,11 @@ def test_footnote_content_is_scanned_for_references(tmp_path: Path) -> None:
     )
 
 
-def test_a_missing_bundled_asset_reference_is_reported(tmp_path: Path) -> None:
+def test_a_missing_bundled_asset_reference_is_reported(
+    missing_report: Callable[..., list[str]],
+) -> None:
     """An explicitly bundled path outside references/ is checked."""
-    report = _missing_report(
-        tmp_path,
+    report = missing_report(
         markdown="Read the bundled `assets/template.md`.\n",
     )
 
@@ -529,17 +540,18 @@ def test_a_missing_bundled_asset_reference_is_reported(tmp_path: Path) -> None:
     )
 
 
-def test_markdown_links_resolve_from_their_source_document(tmp_path: Path) -> None:
+def test_markdown_links_resolve_from_their_source_document(
+    missing_report: Callable[..., list[str]],
+) -> None:
     """A Markdown link resolves from the document that contains it."""
-    assert _missing_report(tmp_path) == [], (
-        "valid Markdown link was reported as missing"
-    )
+    assert missing_report() == [], "valid Markdown link was reported as missing"
 
 
-def test_scanning_resumes_after_a_bare_closing_fence(tmp_path: Path) -> None:
+def test_scanning_resumes_after_a_bare_closing_fence(
+    missing_report: Callable[..., list[str]],
+) -> None:
     """A bare fence closes an example, while an info string stays content."""
-    report = _missing_report(
-        tmp_path,
+    report = missing_report(
         markdown=(
             "# First\n\n"
             "```markdown\n"
