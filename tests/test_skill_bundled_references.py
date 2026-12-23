@@ -26,7 +26,7 @@ _MARKDOWN_LINK = re.compile(
     r"!?\[[^\]]*\]\((?P<destination><[^>\n]+>|[^)\s]+)(?:\s+[^)]*)?\)"
 )
 _REFERENCE_DEFINITION = re.compile(
-    r"^\s{0,3}\[[^\]]+\]:\s*(?P<destination><[^>\n]+>|\S+)"
+    r"^\s{0,3}\[(?!\^)[^\]]+\]:\s*(?P<destination><[^>\n]+>|\S+)"
 )
 _URL_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _MARKDOWN_ESCAPE_OR_ENTITY = re.compile(
@@ -102,6 +102,29 @@ def _normalise_destination(destination: str) -> str:
     return _decode_markdown_destination(destination)
 
 
+def _is_escaped(line: str, position: int) -> bool:
+    """Return whether the character at a position is backslash-escaped."""
+    backslashes = 0
+    index = position - 1
+    while index >= 0 and line[index] == "\\":
+        backslashes += 1
+        index -= 1
+    return backslashes % 2 == 1
+
+
+def _find_closing_backticks(line: str, start: int, length: int) -> int:
+    """Return the next backtick run of exactly the opening run's length."""
+    position = line.find("`", start)
+    while position != -1:
+        run_end = position
+        while run_end < len(line) and line[run_end] == "`":
+            run_end += 1
+        if run_end - position == length:
+            return position
+        position = line.find("`", run_end)
+    return -1
+
+
 def _line_references(line: str) -> tuple[list[str], list[str]]:
     """Return Markdown link destinations and non-link inline code tokens."""
     definition = _REFERENCE_DEFINITION.match(line)
@@ -112,16 +135,17 @@ def _line_references(line: str) -> tuple[list[str], list[str]]:
     inline: list[str] = []
     position = 0
     while position < len(line):
-        if line[position] == "`":
+        if line[position] == "`" and not _is_escaped(line, position):
             run_end = position
             while run_end < len(line) and line[run_end] == "`":
                 run_end += 1
-            delimiter = line[position:run_end]
-            closing = line.find(delimiter, run_end)
-            if closing != -1:
-                inline.append(line[run_end:closing])
-                position = closing + len(delimiter)
+            closing = _find_closing_backticks(line, run_end, run_end - position)
+            if closing == -1:
+                position = run_end
                 continue
+            inline.append(line[run_end:closing])
+            position = closing + (run_end - position)
+            continue
         match = _MARKDOWN_LINK.match(line, position)
         if match is not None:
             destinations.append(_normalise_destination(match.group("destination")))
@@ -363,6 +387,42 @@ def test_inline_code_examples_are_not_treated_as_links(tmp_path: Path) -> None:
     )
 
 
+def test_an_escaped_backtick_does_not_open_a_code_span(tmp_path: Path) -> None:
+    """An escaped backtick leaves the following link in the reference scan."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(
+        skill / "SKILL.md",
+        "Example: \\` [guide](references/absent.md) and `literal`.\n",
+    )
+
+    assert _missing_bundled_problems(skills_root) == [
+        (
+            "first-skill/SKILL.md:1: references/absent.md resolves to missing "
+            "first-skill/references/absent.md"
+        )
+    ], "link after an escaped backtick was not reported"
+
+
+def test_a_closing_backtick_run_must_match_the_opening_length(
+    tmp_path: Path,
+) -> None:
+    """A longer backtick run does not close a shorter code span."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(
+        skill / "SKILL.md",
+        "Example: ``code ``` sample`` [guide](references/absent.md) `tail`.\n",
+    )
+
+    assert _missing_bundled_problems(skills_root) == [
+        (
+            "first-skill/SKILL.md:1: references/absent.md resolves to missing "
+            "first-skill/references/absent.md"
+        )
+    ], "link after a mismatched backtick run was not reported"
+
+
 def test_reference_style_link_destination_is_reported(tmp_path: Path) -> None:
     """A qualified reference-style link definition is checked."""
     skills_root = tmp_path / "skills"
@@ -378,6 +438,23 @@ def test_reference_style_link_destination_is_reported(tmp_path: Path) -> None:
             "first-skill/references/absent.md"
         )
     ], "missing reference-style link destination was not reported"
+
+
+def test_footnote_content_is_scanned_for_references(tmp_path: Path) -> None:
+    """A footnote body is not mistaken for a reference definition."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(
+        skill / "SKILL.md",
+        "A note.[^1]\n\n[^1]: Read [guide](references/absent.md).\n",
+    )
+
+    assert _missing_bundled_problems(skills_root) == [
+        (
+            "first-skill/SKILL.md:3: references/absent.md resolves to missing "
+            "first-skill/references/absent.md"
+        )
+    ], "link inside a footnote was not reported"
 
 
 def test_a_missing_bundled_asset_reference_is_reported(tmp_path: Path) -> None:
