@@ -107,25 +107,26 @@ def _collect_definition(
     line_map = [(0, first.number)]
     offset = len(start) + 1
     position = index + 1
+    completed: tuple[str, list[tuple[int, int]], int] | None = None
     while True:
         joined = "\n".join(parts)
         state, _ = _definition_status(joined)
         if state == _COMPLETE:
             return joined, line_map, position
+        if state == _COMPLETE_NO_TITLE:
+            completed = (joined, list(line_map), position)
         following = _definition_continuation(items, position, first)
         if following is None:
             break
         if state == _COMPLETE_NO_TITLE and not _starts_title(following.text):
             break
+        if _definition_status(f"{joined}\n{following.text}")[0] == _INVALID:
+            break
         parts.append(following.text)
         line_map.append((offset, following.number))
         offset += len(following.text) + 1
         position += 1
-    joined = "\n".join(parts)
-    state, _ = _definition_status(joined)
-    if state in {_COMPLETE, _COMPLETE_NO_TITLE}:
-        return joined, line_map, position
-    return None
+    return completed
 
 
 def advance_definition(

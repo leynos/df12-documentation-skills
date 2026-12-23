@@ -797,3 +797,46 @@ def test_long_multiline_definition_title_keeps_missing_destination(
         _report_expected("references/absent.md", line=1),
         "long multiline title hid the missing destination",
     )
+
+
+@pytest.mark.parametrize(
+    ("title", "message"),
+    [
+        (
+            '  "Title" trailing text\n',
+            "invalid title hid the completed definition",
+        ),
+        (
+            '  "unclosed title\n',
+            "incomplete title hid the completed definition",
+        ),
+    ],
+    ids=["invalid", "incomplete"],
+)
+def test_invalid_optional_title_keeps_missing_destination(
+    missing_report: Callable[..., list[str]],
+    title: str,
+    message: str,
+) -> None:
+    """An invalid or incomplete optional title leaves the definition intact."""
+    _assert_missing(
+        missing_report,
+        f"[guide]: references/absent.md\n{title}Read [guide].\n",
+        _report_expected("references/absent.md", line=1),
+        message,
+    )
+
+
+def test_invalid_optional_title_line_is_scanned_as_prose(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An invalid title-like line becomes prose after the definition."""
+    assert missing_report(
+        markdown=(
+            "[guide]: references/guide.md\n"
+            '  "Title" trailing `references/absent-title.md`\n'
+            "Read [guide].\n"
+        ),
+    ) == [
+        _report_expected("references/absent-title.md", line=2),
+    ], "invalid title-like line was not reprocessed as prose"
