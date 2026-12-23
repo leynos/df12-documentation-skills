@@ -357,12 +357,14 @@ continuation context, indentation code may start the first block inside a
 container, list indentation is measured relative to its enclosing container,
 list marker padding follows CommonMark rules, indentation columns use
 four-column tab stops, reference definitions may wrap before their destination
-or place their title on the next line, and a definition-like line cannot
-interrupt an existing paragraph. Lazy paragraph continuations preserve their
-containers unless an unindented paragraph-interrupting list marker opens a new
-block, thematic breaks and headings act as standalone block boundaries, setext
-underlines end the heading paragraph, and diagnostics follow source order. Add
-a real bundled file and reference it with one of the forms above.
+or place a single-line or multiline title on the same or a following line, a
+definition title line ends the definition so following indented code stays
+excluded, and a definition-like line cannot interrupt an existing paragraph.
+Lazy paragraph continuations preserve their containers unless an unindented
+paragraph-interrupting list marker opens a new block, thematic breaks and
+headings act as standalone block boundaries, setext underlines end the heading
+paragraph, and diagnostics follow source order. Add a real bundled file and
+reference it with one of the forms above.
 
 ______________________________________________________________________
 

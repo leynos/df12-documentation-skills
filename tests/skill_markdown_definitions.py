@@ -12,7 +12,6 @@ if TYPE_CHECKING:
 
     from skill_markdown_block_scan import _ProseLine
 
-_MAX_DEFINITION_LINES = 8
 _DEFINITION_HEAD = re.compile(
     r"^\s{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:\s*"
     r"(?P<destination><[^>\n]+>|\S+)(?P<rest>.*)$",
@@ -108,7 +107,7 @@ def _collect_definition(
     line_map = [(0, first.number)]
     offset = len(start) + 1
     position = index + 1
-    while len(parts) < _MAX_DEFINITION_LINES:
+    while True:
         joined = "\n".join(parts)
         state, _ = _definition_status(joined)
         if state == _COMPLETE:

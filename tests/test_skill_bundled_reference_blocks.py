@@ -771,3 +771,29 @@ def test_definition_title_line_keeps_indented_code_excluded(
             "missing first-skill/references/absent-after.md"
         )
     ], "definition title line did not preserve indented code exclusion"
+
+
+def test_same_line_definition_title_keeps_missing_destination(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A same-line title definition ends before an adjacent paragraph."""
+    _assert_missing(
+        missing_report,
+        '[guide]: references/absent.md "Guide"\nRead [guide].\n',
+        _report_expected("references/absent.md", line=1),
+        "same-line definition title hid the missing destination",
+    )
+
+
+def test_long_multiline_definition_title_keeps_missing_destination(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A title spanning more than eight lines stays one definition."""
+    lines = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+    markdown = f'[guide]: references/absent.md "{"\n".join(lines)}"\nRead [guide].\n'
+    _assert_missing(
+        missing_report,
+        markdown,
+        _report_expected("references/absent.md", line=1),
+        "long multiline title hid the missing destination",
+    )
