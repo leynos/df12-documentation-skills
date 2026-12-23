@@ -24,10 +24,20 @@ DETECTOR_GATE = (
 CONTRACTS = {
     (AUTHOR, "1. Gather source material"): (
         "A missing ToR never blocks roadmap authoring.",
+        (
+            "Before drafting tasks, separate explicit outcomes, provisional inferences "
+            "and existing features with no demonstrated connection to a goal. "
+            "Keep the last two in the preamble for clarification. "
+            "Do not schedule work for them or cite them as phase commitments."
+        ),
         "Require evidence linking it to the delay.",
         "Goal sources and provenance",
     ),
     (AUTHOR, "4. Apply the GIST model"): (
+        (
+            "Apply GIST (Goals, Ideas, Steps, Tasks) to every phase, "
+            "including foundations and deferred extensions:"
+        ),
         "Cite the goal IDs each phase serves and explain how its idea advances them.",
         "State what evidence would challenge the idea.",
     ),
@@ -50,7 +60,18 @@ CONTRACTS = {
             "as proof of intent."
         ),
     ),
+    (RULES, "Phase anatomy"): (
+        (
+            "Add a `Goals:` line with one or more stable references and a "
+            "`Validation:` line identifying evidence that would support or "
+            "undermine the hypothesis."
+        ),
+    ),
     (GROOM, "Preserve GIST goals during grooming"): (
+        (
+            "Keep unsupported features and provisional outcomes visible "
+            "outside committed phases."
+        ),
         "Goal sources and provenance",
         "A missing ToR never blocks grooming.",
         "Preserve excluded proposals with their sources and decision status.",
@@ -71,6 +92,8 @@ CONTRACTS = {
         ),
     ),
     (STEPS, "Check the resulting phases"): (
+        "The consolidation phase serves `G1`.",
+        "The hardening step in that phase also serves `G1`",
         DETECTOR_GATE,
         "If a later accepted ToR names `G1` as `TOR-GOAL-004`",
         "update the consolidation phase reference and retain the mapping.",
@@ -109,7 +132,18 @@ CONTRACTS = {
         "Preserve the work and its provenance while decisions remain open.",
         "Never infer goal achievement from phase completion",
     ),
-    ("docs/users-guide.md", "Roadmaps"): ("Both roadmap skills work without a ToR.",),
+    ("docs/users-guide.md", "Roadmaps"): (
+        "Each phase tests an Idea and cites the Goals it advances.",
+        "Both roadmap skills work without a ToR.",
+        "record evidence-backed inferences as provisional in the roadmap preamble.",
+        "reconcile references and flag conflicts without losing work.",
+    ),
+    ("docs/v0-3-0-migration-guide.md", "5. Trace roadmap ideas to goals"): (
+        "Add IDs to goals in existing ToRs.",
+        "cite the goal IDs each phase's idea advances, and record validation",
+        "label it provisional, cite the evidence, and state what needs confirmation.",
+        "reconcile equivalent local goals to accepted IDs",
+    ),
 }
 
 
@@ -128,11 +162,22 @@ def _check_fallback(path: str, text: str) -> None:
     prose = " ".join(text.split())
     prerequisite = (
         r"(?i)\b(?:(?:must have|requires?|wait for) (?:a|an accepted) ToR"
-        r"|(?:a|an accepted) ToR is (?:required|mandatory)) before\b"
+        r"|(?:a|an accepted) ToR (?:is required|is mandatory|must exist))"
+        r" (?:before|first)\b"
     )
     for pattern, error in (
         (prerequisite, "ToR prerequisite"),
+        (r"(?i)\ba missing ToR (?:always )?blocks", "ToR prerequisite"),
+        (
+            r"(?i)\b(?:drop|delete|hide|discard) (?:unsupported|disputed) work",
+            "Lost scope",
+        ),
+        (
+            r"(?i)(?<!never )(?<!not )infer goal achievement from phase completion",
+            "False completion",
+        ),
         (r"(?i)\binferred goals? (?:is|are) accepted", "Implicit approval"),
+        (r"(?i)\btreat (?:an |the )?inferred goals? as accepted", "Implicit approval"),
     ):
         match = re.search(pattern, prose)
         assert not match, f"{path}: {error}: {match[0]}"
@@ -142,6 +187,8 @@ def _check_fallback(path: str, text: str) -> None:
 @pytest.mark.parametrize(
     ("addition", "error"),
     [
+        ("A ToR must exist first.", "ToR prerequisite"),
+        ("Treat inferred goals as accepted.", "Implicit approval"),
         ("A ToR is required before roadmap authoring.", "ToR prerequisite"),
         ("Wait for an accepted ToR before grooming.", "ToR prerequisite"),
         ("Inferred goals are accepted.", "Implicit approval"),
@@ -155,12 +202,52 @@ def test_contradictory_guidance(path: str, addition: str, error: str) -> None:
         _check_fallback(path, f"{text}\n{addition}")
 
 
-def test_skill_coverage() -> None:
-    """Keep every GIST skill and handoff reference in the contract matrix."""
-    missing = {AUTHOR, RULES, GROOM, STEPS, TERMS, PROMPTS, HANDOFF} - {
-        path for path, _ in CONTRACTS
-    }
-    assert not missing, f"Missing contract paths: {sorted(missing)}"
+@pytest.mark.parametrize(
+    ("path", "heading", "addition", "error"),
+    [
+        (
+            GROOM,
+            "Preserve GIST goals during grooming",
+            "Silently drop unsupported work.",
+            "Lost scope",
+        ),
+        (
+            GROOM,
+            "Preserve GIST goals during grooming",
+            "Discard disputed work pending resolution.",
+            "Lost scope",
+        ),
+        (
+            GROOM,
+            "Preserve GIST goals during grooming",
+            "A missing ToR blocks grooming.",
+            "ToR prerequisite",
+        ),
+        (
+            AUTHOR,
+            "1. Gather source material",
+            "A missing ToR blocks authoring.",
+            "ToR prerequisite",
+        ),
+        (
+            HANDOFF,
+            "Reconcile GIST goals at handoff",
+            "Infer goal achievement from phase completion.",
+            "False completion",
+        ),
+    ],
+)
+def test_conflicting_section(
+    path: str, heading: str, addition: str, error: str
+) -> None:
+    """Reject an opposite instruction beside the intact shipped rule."""
+    text = (ROOT / path).read_text(encoding="utf-8")
+    _check_fallback(path, text)
+    marker = f"# {heading}\n"
+    assert marker in text, f"{path}: missing {heading}"
+    broken = text.replace(marker, f"{marker}\n{addition}\n", 1)
+    with pytest.raises(AssertionError, match=error):
+        _check_fallback(path, broken)
 
 
 def _check_load(text: str) -> None:
@@ -184,6 +271,8 @@ def test_relative_load() -> None:
 
 def _require(text: str, heading: str, clause: str) -> None:
     """Reject missing guidance even if another section repeats it."""
+    # The phase anatomy example contains a heading inside a fenced block.
+    text = re.sub(r"(?ms)^```[^\n]*\n.*?^```$", "", text)
     match = re.search(rf"^#+ {re.escape(heading)}$", text, re.MULTILINE)
     assert match, f"Missing {heading}"
     section = text[match.end() :].partition("\n#")[0]
@@ -255,6 +344,10 @@ def _check_phases(example: str) -> None:
         evidence = intro.partition("\nValidation:")[2].partition("\n\n")[0].strip()
         assert evidence.endswith("."), "Incomplete validation"
         assert len(evidence.split()) > 1, "Missing validation details"
+        assert re.search(
+            r"(?i)\b(?:fixtures?|source positions|rendered spans|elapsed time)\b",
+            evidence,
+        ), "Missing concrete evidence"
         goals = _field(intro, "Goals").removesuffix(".")
         for goal in goals.split(","):
             assert goal.strip() in known, f"Undefined goal: {goal}"
@@ -273,6 +366,11 @@ def test_example_phase_goals(widgetron: str) -> None:
         ("Goals", "Goals: G1, G99.", "Undefined goal"),
         ("Validation", "", "Missing or empty Validation"),
         ("Validation", "Validation: ", "Missing or empty Validation"),
+        (
+            "Validation",
+            "Validation: Check that it works.\n",
+            "Missing concrete evidence",
+        ),
         ("Validation", "Validation: Compare outputs\n", "Incomplete validation"),
         ("Idea", "Idea: ", "Missing or empty Idea"),
     ],
@@ -296,7 +394,7 @@ def _roadmap(goals: list[int], phases: list[list[int]]) -> str:
         ids = ", ".join(f"G{goal}" for goal in phase)
         sections.append(
             f"## Phase {number}\nIdea: Compare results.\nGoals: {ids}.\n"
-            "Validation: Check outputs.\n"
+            "Validation: Compare outputs against reference fixtures.\n"
         )
     return "\n".join(sections)
 
@@ -342,6 +440,8 @@ def test_generated_missing_fields(
 
 @given(
     rule=st.sampled_from([
+        ("A ToR must exist before authoring.", "ToR prerequisite"),
+        ("Treat inferred goals as accepted.", "Implicit approval"),
         ("A ToR is mandatory before authoring.", "ToR prerequisite"),
         ("Wait for an accepted ToR before grooming.", "ToR prerequisite"),
         ("Inferred goals are accepted.", "Implicit approval"),

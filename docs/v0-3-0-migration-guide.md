@@ -158,8 +158,12 @@ goals to accepted IDs and preserve unresolved conflicts.
 
 ### Before
 
-The ToR asks for faster onboarding. The roadmap says only “Add a setup wizard”,
-so finishing the wizard could be mistaken for success.
+The ToR asks for faster onboarding. The old roadmap could mistake delivery of
+the wizard for success.
+
+```text
+Add a setup wizard
+```
 
 ### After
 
