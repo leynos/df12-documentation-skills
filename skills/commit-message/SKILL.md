@@ -88,9 +88,9 @@ These are non-negotiable. Violating any of them means the message is wrong.
   commit described below. Multi-line messages are unreadable as shell
   arguments. The file-based workflow avoids quoting issues, supports proper
   formatting, and encourages thoughtful messages.
-- Always write to a `mktemp -d` directory, except for the empty CI commit
-  exception, which writes no message file. This avoids polluting the working
-  tree or repo root with scratch files.
+- Always write to a `mktemp -d` directory, except for the inline empty CI commit
+  command, which writes no message file. This avoids polluting the working tree
+  or repo root with scratch files.
 - Use imperative mood in summary and body.
   This matches the convention established by Git itself (`Merge branch ...`,
   `Revert "..."`).
@@ -111,7 +111,7 @@ already pushed may require an empty commit. Use this command only for that
 purpose:
 
 ```bash
-git diff --cached --quiet --ignore-submodules=none --no-relative &&
+git diff --cached --quiet --no-ext-diff --ignore-submodules=none --no-relative &&
   git commit --allow-empty -m "Run CI for milestone"
 ```
 
@@ -126,7 +126,7 @@ file-backed temporary file and quoted heredoc from [Workflow](#workflow) and
 use this guarded commit command instead of `git commit -F`:
 
 ```bash
-git diff --cached --quiet --ignore-submodules=none --no-relative &&
+git diff --cached --quiet --no-ext-diff --ignore-submodules=none --no-relative &&
   git commit --allow-empty -F "$COMMIT_MSG_DIR/COMMIT_MSG.md"
 ```
 

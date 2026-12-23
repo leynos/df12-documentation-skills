@@ -105,6 +105,7 @@ def _run_shell(
     script: str,
     repository: Path,
     message_directory: Path | None = None,
+    working_directory: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run one documented shell block inside ``repository``."""
     shell = shutil.which("sh")
@@ -113,7 +114,7 @@ def _run_shell(
         [shell, "-ec", script],
         capture_output=True,
         check=False,
-        cwd=repository,
+        cwd=working_directory or repository,
         env=_environment(repository, message_directory),
         stdin=subprocess.DEVNULL,
         text=True,
@@ -136,7 +137,15 @@ def _subject(repository: Path) -> str:
 
 def _staged_status(repository: Path) -> str:
     """Return the staged status listing for refusal comparisons."""
-    result = _run_git(repository, "diff", "--cached", "--no-relative", "--name-status")
+    result = _run_git(
+        repository,
+        "diff",
+        "--cached",
+        "--no-ext-diff",
+        "--ignore-submodules=none",
+        "--no-relative",
+        "--name-status",
+    )
     assert result.returncode == 0, result.stderr
     return result.stdout
 
@@ -211,9 +220,75 @@ def _assert_guarded_refusal(command: str, state: str, index: int) -> None:
         staged_before = _staged_status(repository)
         assert staged_before, f"{state} must stage a change"
         result = _run_shell(command, repository, message_directory)
-        assert result.returncode != 0, (state, index)
-        assert _revision(repository) == before
-        assert _staged_status(repository) == staged_before
+        assert result.returncode != 0, f"command {index} must refuse {state}"
+        assert _revision(repository) == before, (
+            f"command {index} must not commit staged {state}"
+        )
+        assert _staged_status(repository) == staged_before, (
+            f"command {index} must preserve staged {state}"
+        )
+
+
+def _assert_both_guarded_commands_refuse(
+    repository: Path,
+    working_directory: Path,
+    message_directory: Path,
+) -> None:
+    """Assert both guarded commands refuse staged content from ``working_directory``."""
+    inline_command, file_backed_command = _exception_commands()
+    commands = (
+        ("inline", inline_command),
+        ("file-backed", file_backed_command),
+    )
+    for name, command in commands:
+        before = _revision(repository)
+        staged_before = _staged_status(repository)
+        assert staged_before, f"{name} command needs a staged change"
+        result = _run_shell(command, repository, message_directory, working_directory)
+        assert result.returncode != 0, f"{name} command must refuse staged changes"
+        assert _revision(repository) == before, f"{name} command must not commit"
+        assert _staged_status(repository) == staged_before, (
+            f"{name} command must preserve staged state"
+        )
+
+
+def _create_submodule_source(root: Path) -> Path:
+    """Create a local repository that a test repository can add as a submodule."""
+    source = root / "submodule-source"
+    source.mkdir()
+    _require_git(source, "init", "-q")
+    _require_git(source, "config", "user.name", "Test User")
+    _require_git(source, "config", "user.email", "test@example.invalid")
+    (source / "file.txt").write_text("first\n", encoding="utf-8")
+    _require_git(source, "add", "file.txt")
+    _require_git(source, "commit", "-m", "First submodule commit")
+    return source
+
+
+def _add_submodule(repository: Path, source: Path) -> None:
+    """Add a local submodule to the test repository and commit it."""
+    _require_git(
+        repository,
+        "-c",
+        "protocol.file.allow=always",
+        "submodule",
+        "add",
+        "--quiet",
+        str(source),
+        "deps/sub",
+    )
+    _require_git(repository, "commit", "-q", "-m", "Add submodule")
+
+
+def _stage_submodule_update(repository: Path, source: Path) -> None:
+    """Advance the submodule source and stage the updated gitlink."""
+    (source / "file.txt").write_text("second\n", encoding="utf-8")
+    _require_git(source, "add", "file.txt")
+    _require_git(source, "commit", "-q", "-m", "Second submodule commit")
+    new_revision = _revision(source)
+    _require_git(repository, "-C", "deps/sub", "fetch", "-q", "origin")
+    _require_git(repository, "-C", "deps/sub", "checkout", "-q", new_revision)
+    _require_git(repository, "add", "deps/sub")
 
 
 def test_empty_ci_command_creates_empty_commit(repository: Path) -> None:
@@ -222,8 +297,10 @@ def test_empty_ci_command_creates_empty_commit(repository: Path) -> None:
     before = _revision(repository)
     result = _run_shell(inline_command, repository)
     assert result.returncode == 0, result.stderr
-    assert _revision(repository) != before
-    assert _subject(repository) == _INLINE_SUBJECT
+    assert _revision(repository) != before, "the inline command must create a commit"
+    assert _subject(repository) == _INLINE_SUBJECT, (
+        "the commit subject must match the fixed CI message"
+    )
     diff = _run_git(repository, "diff", "--quiet", "HEAD^", "HEAD")
     assert diff.returncode == 0, "the CI commit must not change the tree"
 
@@ -234,10 +311,10 @@ def test_empty_ci_command_refuses_staged_changes(repository: Path) -> None:
     before = _revision(repository)
     _stage_change(repository)
     result = _run_shell(inline_command, repository)
-    assert result.returncode != 0
-    assert _revision(repository) == before
+    assert result.returncode != 0, "the inline command must refuse staged changes"
+    assert _revision(repository) == before, "the inline command must not commit"
     staged = _run_git(repository, "diff", "--cached", "--name-only")
-    assert staged.stdout == "staged.txt\n"
+    assert staged.stdout == "staged.txt\n", "the staged change must remain staged"
 
 
 def test_file_backed_ci_command_commits_literal_message(
@@ -250,8 +327,10 @@ def test_file_backed_ci_command_commits_literal_message(
     before = _revision(repository)
     result = _run_shell(file_backed_command, repository, message_directory)
     assert result.returncode == 0, result.stderr
-    assert _revision(repository) != before
-    assert _subject(repository) == _FILE_BACKED_SUBJECT
+    assert _revision(repository) != before, "the fallback must create a commit"
+    assert _subject(repository) == _FILE_BACKED_SUBJECT, (
+        "the fallback subject must equal the message file"
+    )
     diff = _run_git(repository, "diff", "--quiet", "HEAD^", "HEAD")
     assert diff.returncode == 0, "the CI commit must not change the tree"
 
@@ -266,10 +345,65 @@ def test_file_backed_ci_command_refuses_staged_changes(
     before = _revision(repository)
     _stage_change(repository)
     result = _run_shell(file_backed_command, repository, message_directory)
-    assert result.returncode != 0
-    assert _revision(repository) == before
+    assert result.returncode != 0, "the fallback must refuse staged changes"
+    assert _revision(repository) == before, "the fallback must not commit"
     staged = _run_git(repository, "diff", "--cached", "--name-only")
-    assert staged.stdout == "staged.txt\n"
+    assert staged.stdout == "staged.txt\n", "the staged change must remain staged"
+
+
+def test_guarded_ci_commands_refuse_staged_submodule_update() -> None:
+    """Configured submodule ignores cannot hide a staged gitlink update."""
+    with tempfile.TemporaryDirectory(prefix="ci-submodule-") as directory:
+        root = Path(directory)
+        repository = _create_repository(root)
+        source = _create_submodule_source(root)
+        _add_submodule(repository, source)
+        _stage_submodule_update(repository, source)
+        _require_git(repository, "config", "diff.ignoreSubmodules", "all")
+        message_directory = root / "messages"
+        _write_message(message_directory, _FILE_BACKED_SUBJECT)
+        _assert_both_guarded_commands_refuse(repository, repository, message_directory)
+
+
+def test_guarded_ci_commands_refuse_staged_change_hidden_by_relative_diff() -> None:
+    """Configured relative diffs cannot hide a staged change outside the cwd."""
+    with tempfile.TemporaryDirectory(prefix="ci-relative-") as directory:
+        root = Path(directory)
+        repository = _create_repository(root)
+        subdirectory = repository / "subdirectory"
+        subdirectory.mkdir()
+        _require_git(repository, "config", "diff.relative", "true")
+        (repository / "tracked.txt").write_text("modified\n", encoding="utf-8")
+        _require_git(repository, "add", "tracked.txt")
+        message_directory = root / "messages"
+        _write_message(message_directory, _FILE_BACKED_SUBJECT)
+        _assert_both_guarded_commands_refuse(
+            repository, subdirectory, message_directory
+        )
+
+
+def test_guarded_ci_commands_refuse_change_with_external_diff_driver() -> None:
+    """A whitespace-ignoring textconv driver cannot hide a staged change."""
+    with tempfile.TemporaryDirectory(prefix="ci-ext-diff-") as directory:
+        root = Path(directory)
+        repository = _create_repository(root)
+        driver = root / "trim-whitespace.sh"
+        driver.write_text(
+            "#!/bin/sh\nsed 's/[[:space:]]*$//' \"$1\"\n", encoding="utf-8"
+        )
+        driver.chmod(0o755)
+        (repository / ".gitattributes").write_text(
+            "tracked.txt diff=trimspace\n", encoding="utf-8"
+        )
+        _require_git(repository, "add", ".gitattributes")
+        _require_git(repository, "commit", "-q", "-m", "Configure diff driver")
+        _require_git(repository, "config", "diff.trimspace.textconv", str(driver))
+        _require_git(repository, "config", "diff.trimspace.cachetextconv", "false")
+        (repository / "tracked.txt").write_text("original \n", encoding="utf-8")
+        _require_git(repository, "add", "tracked.txt")
+        message_directory = root / "messages"
+        _write_message(message_directory, _FILE_BACKED_SUBJECT)
+        _assert_both_guarded_commands_refuse(repository, repository, message_directory)
 
 
 @given(state=st.sampled_from(_STAGED_STATES))
@@ -302,5 +436,7 @@ def test_file_backed_ci_command_preserves_generated_milestone_names(
         before = _revision(repository)
         result = _run_shell(file_backed_command, repository, message_directory)
         assert result.returncode == 0, result.stderr
-        assert _revision(repository) != before
-        assert _subject(repository) == subject
+        assert _revision(repository) != before, "the fallback must create a commit"
+        assert _subject(repository) == subject, (
+            "the fallback subject must preserve the generated name"
+        )
