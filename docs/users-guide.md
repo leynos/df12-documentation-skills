@@ -282,7 +282,9 @@ committing documentation changes.
 
 The skill requires a temporary message file and `git commit -F`. This avoids
 inline shell quoting problems, accidental command substitution and unreadable
-multi-line `git commit -m` invocations.
+multi-line `git commit -m` invocations. The sole exception is a fixed,
+single-line message on an empty commit that starts CI, which may use
+`git commit --allow-empty -m` when nothing is staged.
 
 A good commit message states the behavioural or documentation effect first,
 then explains why the change was needed when that is not obvious from the

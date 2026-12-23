@@ -5,8 +5,9 @@ description: Prepare and create a Git commit when asked to commit changes or to 
 
 # Commit Message Creation
 
-Write commit messages to a temporary file and commit with `git commit -F`.
-Never use `git commit -m`.
+Write commit messages to a temporary file and commit with `git commit -F`,
+except for the [Empty CI commit exception](#empty-ci-commit-exception). Never
+use `git commit -m` outside that exception.
 
 ## Workflow
 
@@ -48,7 +49,8 @@ cleanup_commit_message
 ## Message Format
 
 The commit message is a Markdown file with two parts: a summary line and an
-optional body separated by a blank line.
+optional body separated by a blank line. The single-line empty CI commit
+exception uses only the summary line.
 
 ### Summary Line
 
@@ -82,12 +84,13 @@ advertise the toolchain.
 
 These are non-negotiable. Violating any of them means the message is wrong.
 
-- Never use `git commit -m` or `git commit -m "..."`.
-  Multi-line messages are unreadable as shell arguments. The file-based
-  workflow avoids quoting issues, supports proper formatting, and encourages
-  thoughtful messages.
-- Always write to a `mktemp -d` directory.
-  This avoids polluting the working tree or repo root with scratch files.
+- Never use `git commit -m` or `git commit -m "..."`, except for the empty CI
+  commit described below. Multi-line messages are unreadable as shell
+  arguments. The file-based workflow avoids quoting issues, supports proper
+  formatting, and encourages thoughtful messages.
+- Always write to a `mktemp -d` directory, except for the inline empty CI commit
+  command, which writes no message file. This avoids polluting the working tree
+  or repo root with scratch files.
 - Use imperative mood in summary and body.
   This matches the convention established by Git itself (`Merge branch ...`,
   `Revert "..."`).
@@ -99,6 +102,40 @@ These are non-negotiable. Violating any of them means the message is wrong.
 - Write the message file as Markdown.
   Markdown enables backtick formatting for identifiers and fenced code blocks
   when referencing specific symbols or snippets.
+
+### Empty CI commit exception
+
+A fixed, single-line message on an empty commit that starts CI is the sole
+exception to the `git commit -m` prohibition. Starting CI on work that is
+already pushed may require an empty commit. Use this command only for that
+purpose:
+
+```bash
+git diff --cached --quiet --no-ext-diff --ignore-submodules=none --no-relative &&
+  git commit --allow-empty -m "Run CI for milestone"
+```
+
+The message must be a fixed, single-line CI message of the form shown above,
+matching the CI instruction's `git commit --allow-empty -m` command with a
+double-quoted `Run CI for <milestone>` message. If a milestone name is
+substituted, it must contain no `$`, backticks, backslashes, double quotes or
+other shell metacharacters; use single quotes instead when you need values such
+as `$HOME` or command substitutions to remain literal. If the name contains a
+single quote or safe quoting is uncertain, write the message with the
+file-backed temporary file and quoted heredoc from [Workflow](#workflow) and
+use this guarded commit command instead of `git commit -F`:
+
+```bash
+git diff --cached --quiet --no-ext-diff --ignore-submodules=none --no-relative &&
+  git commit --allow-empty -F "$COMMIT_MSG_DIR/COMMIT_MSG.md"
+```
+
+The workflow's EXIT trap still cleans up the temporary message file.
+`--allow-empty` does not discard staged content, so anything staged would still
+be committed; chaining the commands with `&&` means the commit runs only when
+the cached diff check above confirms that nothing is staged. Never include
+staged changes under the exception. Every commit that records a change, and
+every multi-line message, must use the file-backed `git commit -F` workflow.
 
 ### Why a file, not a string
 
@@ -116,7 +153,9 @@ before it lands.
 Writing to a file in a `mktemp -d` directory is the boring option. It is also
 the correct one. The message is visible on disk before the commit, trivially
 reviewable, immune to shell expansion, and cleaned up afterwards. Better to be
-correct than to be clever.
+correct than to be clever. The empty CI commit exception does not change this
+reasoning: its fixed single-line message contains no shell expansions, and the
+commit records no changes.
 
 ## Deciding What to Say
 
