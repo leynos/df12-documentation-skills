@@ -360,12 +360,13 @@ four-column tab stops, reference definitions may wrap before their destination
 or place a single-line or multiline title on the same or a following line, a
 definition title line ends the definition so following indented code stays
 excluded, an invalid or incomplete optional title leaves the completed
-definition intact and is scanned as prose, and a definition-like line cannot
-interrupt an existing paragraph. Lazy paragraph continuations preserve their
-containers unless an unindented paragraph-interrupting list marker opens a new
-block, thematic breaks and headings act as standalone block boundaries, setext
-underlines end the heading paragraph, and diagnostics follow source order. Add
-a real bundled file and reference it with one of the forms above.
+definition intact and is scanned as prose, a fence opener ends a pending
+definition, and a definition-like line cannot interrupt an existing paragraph.
+Lazy paragraph continuations preserve their containers unless an unindented
+paragraph-interrupting list marker opens a new block, thematic breaks and
+headings act as standalone block boundaries, setext underlines end the heading
+paragraph, and diagnostics follow source order. Add a real bundled file and
+reference it with one of the forms above.
 
 ______________________________________________________________________
 

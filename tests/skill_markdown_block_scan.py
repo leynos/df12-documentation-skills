@@ -278,6 +278,8 @@ def _carry_definition(
     )
     if state.definition is None or opened.opened_container:
         return None, paragraph_continues, False
+    if _fence_match(opened.text) is not None:
+        return None, paragraph_continues, False
     carried, consumed = advance_definition(state.definition, opened.text)
     if consumed:
         return carried, False, True

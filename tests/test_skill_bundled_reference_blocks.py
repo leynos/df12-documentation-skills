@@ -840,3 +840,30 @@ def test_invalid_optional_title_line_is_scanned_as_prose(
     ) == [
         _report_expected("references/absent-title.md", line=2),
     ], "invalid title-like line was not reprocessed as prose"
+
+
+@pytest.mark.parametrize(
+    "definition",
+    [
+        "[note]:\n",
+        '[guide]: references/guide.md "Unclosed\n',
+    ],
+    ids=["opener", "unclosed-title"],
+)
+def test_fence_after_pending_definition_scans_fence_content(
+    missing_report: Callable[..., list[str]],
+    definition: str,
+) -> None:
+    """A fence opener ends a pending definition and opens a fenced block."""
+    assert missing_report(
+        markdown=(
+            f"{definition}"
+            "```\n"
+            "Read `references/absent.md`.\n"
+            "```\n"
+            "\n"
+            "Read `references/absent-after.md`.\n"
+        ),
+    ) == [
+        _report_expected("references/absent-after.md", line=6),
+    ], "fence opener was absorbed into the pending definition"
