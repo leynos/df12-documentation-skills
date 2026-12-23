@@ -27,6 +27,7 @@ _MARKDOWN_LINK = re.compile(
 )
 _REFERENCE_DEFINITION = re.compile(
     r"^\s{0,3}\[(?!\^)[^\]]+\]:\s*(?P<destination><[^>\n]+>|\S+)"
+    r"""(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*$"""
 )
 _URL_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _MARKDOWN_ESCAPE_OR_ENTITY = re.compile(
@@ -438,6 +439,23 @@ def test_reference_style_link_destination_is_reported(tmp_path: Path) -> None:
             "first-skill/references/absent.md"
         )
     ], "missing reference-style link destination was not reported"
+
+
+def test_reference_like_prose_still_scans_inline_links(tmp_path: Path) -> None:
+    """Trailing prose makes a reference-like line a paragraph, not a definition."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(
+        skill / "SKILL.md",
+        "[note]: references/guide.md and [guide](references/absent.md).\n",
+    )
+
+    assert _missing_bundled_problems(skills_root) == [
+        (
+            "first-skill/SKILL.md:1: references/absent.md resolves to missing "
+            "first-skill/references/absent.md"
+        )
+    ], "inline link after reference-like prose was not reported"
 
 
 def test_footnote_content_is_scanned_for_references(tmp_path: Path) -> None:
