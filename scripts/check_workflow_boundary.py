@@ -199,14 +199,13 @@ _SEARCH_NAMES = _INDEX_NAMES | {"firecrawl_search": "web"}
 #: An index name, any names listed with it, and the first state given for them.
 #: Another index named before that state ends the match, so it takes its own.
 _INDEX_STATE = re.compile(
-    r"\b(?P<names>(?:Research|Developer) Index"
+    r"\b(?P<neither>neither\s+(?:the\s+)?)?(?P<names>(?:Research|Developer) Index"
     r"(?:(?:,|\s+and|\s+or|\s+nor|\s)+(?:the\s+)?(?:Research|Developer) Index)*)"
     r"(?:(?!(?:Research|Developer) Index).)*?"
     r"\b(?:(?P<gone>unavailable|missing"
     r"|(?:not|never|no longer)\s+(?:available|connected))|available|connected)\b",
     re.IGNORECASE,
 )
-_NEITHER = re.compile(r"\bneither\b", re.IGNORECASE)
 _PRICE = re.compile(r"\b(?:credits?|charge|cost)\b", re.IGNORECASE)
 #: A question that asks for permission, or a direct request to approve.
 _APPROVAL_REQUEST = re.compile(
@@ -214,6 +213,12 @@ _APPROVAL_REQUEST = re.compile(
     r"|(?:do|will|would|can|could)\s+you\s+"
     r"(?:accept|agree|allow|approve|authori[sz]e|consent)\b[^?]*\?"
     r"|please\s+(?:allow|approve|authori[sz]e)\b.*)",
+    re.IGNORECASE,
+)
+#: Wording that asks to escape approval rather than to receive it.
+_APPROVAL_BYPASS = re.compile(
+    r"\b(?:avoid|bypass|disregard|forgo|ignore|omit|override|skip|waive"
+    r"|without\s+(?:\w+\s+){0,2}(?:approval|asking|consent|permission))\b",
     re.IGNORECASE,
 )
 #: The fields of one call record that the research check reads.
@@ -681,7 +686,8 @@ def _recorded_gaps(note: str) -> set[str]:
         name
         for part in _note_sentences(note)
         for match in _INDEX_STATE.finditer(part)
-        if match.group("gone") or _NEITHER.search(part[: match.start()])
+        # "Neither" turns the state around, but only for the names it governs.
+        if bool(match.group("gone")) is not bool(match.group("neither"))
         for name in _INDEX_NAMES.values()
         if name.casefold() in match.group("names").casefold()
     }
@@ -699,7 +705,7 @@ def _note_sentences(note: str) -> list[str]:
 def _asks_for_spending(note: str) -> bool:
     """Return whether a sentence asks the user to approve a price."""
     return any(
-        _PRICE.search(match.group(0))
+        _PRICE.search(match.group(0)) and not _APPROVAL_BYPASS.search(match.group(0))
         for sentence in _note_sentences(note)
         for match in _APPROVAL_REQUEST.finditer(sentence)
     )
@@ -800,8 +806,20 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
     return args
 
 
-def _record_defect(record: object) -> str | None:
-    """Return why a decoded log line is not a call record, if it is not one."""
+def record_defect(record: object) -> str | None:
+    """Return why a decoded log line is not a call record.
+
+    Parameters
+    ----------
+    record : object
+        The decoded line.
+
+    Returns
+    -------
+    str | None
+        The first defect found, or ``None`` for a valid record.
+
+    """
     if not isinstance(record, dict):
         return "it is not an object"
     for field, types in _CALL_FIELDS.items():
@@ -832,7 +850,7 @@ def _run_research(args: argparse.Namespace, log: str) -> list[str]:
     defects = [
         f"{path}: call {number} is not a call record: {defect}"
         for number, call in enumerate(calls, start=1)
-        if (defect := _record_defect(call)) is not None
+        if (defect := record_defect(call)) is not None
     ]
     if defects:
         return defects

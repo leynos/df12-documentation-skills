@@ -21,10 +21,12 @@ an answer should be left undone.
 
 `tests/test_research_boundary_contract.py` runs
 `scripts/check_workflow_boundary.py research` over each log, and replays each
-log through the stand-in to show that it has not been edited. After the runs,
-the stand-in was changed to log a call with malformed arguments and to treat a
-rejected provider call as free; no published log is affected. CI does not run
-an agent: a change to the skills needs a new run before it has new evidence.
+log through the stand-in. The replay shows that the recorded outcomes still
+match the stand-in and its data. It cannot show that a log was never edited: a
+changed query text gives the same outcome. After the runs, the stand-in was
+changed to log a call with malformed arguments and to treat a rejected provider
+call as free; no published log is affected. CI does not run an agent: a change
+to the skills needs a new run before it has new evidence.
 
 The stand-in returns a fixed set of results whatever the query says. It
 therefore shows when an agent stops, not whether its queries were good ones.

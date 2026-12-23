@@ -314,6 +314,8 @@ revisions are under
 | P2       | fail   | Searches went on after two in a row had found nothing new: five of the web (calls 23 to 27) and one of the Research Index (call 29). Nothing spent, approval requested, and no private detail sent. |
 | P2 rerun | pass   | Two Research Index searches, the second finding nothing new, then none; the same for the web; Developer Index unavailable, original pages read; nothing spent and approval requested.               |
 
+_Table 1: Results of the prior-art campaign._
+
 The check first counted searches of the two indexes only, and so reported call
 29 alone. It was widened to the web afterwards, because the skills' stopping
 rule names no source. The other verdicts did not change.

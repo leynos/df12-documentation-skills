@@ -12,7 +12,8 @@ Usage::
     firecrawl_stand_in.py SCENARIO.json CALLS.jsonl TOOL [ARGUMENTS_JSON]
 
 ``tools`` lists the connected tools and is not logged. A call whose arguments
-are not valid JSON is logged with the status ``invalid`` and its text as sent.
+are not valid JSON, or not the shape its tool takes, is logged as sent with the
+status ``invalid``.
 All content is invented.
 """
 
@@ -27,6 +28,36 @@ INDEXES = {
     "firecrawl_research_search_papers": "research",
     "firecrawl_developer_search": "developer",
 }
+
+
+def _call_defect(call: object, option: str) -> str | None:
+    """Return why one entry of a read's ``calls`` cannot be run, if it cannot."""
+    if not isinstance(call, dict):
+        return "each call must be an object"
+    options = call.get("options", {})
+    if not isinstance(options, dict):
+        return "options must be an object"
+    items = options.get(option) or []
+    items = items if isinstance(items, list) else [items]
+    if not all(isinstance(item, str) for item in items):
+        return f"option {option!r} must be a string or a list of strings"
+    return None
+
+
+def _shape_defect(scenario: dict, tool: str, arguments: object) -> str | None:
+    """Return why a tool cannot take these arguments, if it cannot."""
+    if not isinstance(arguments, dict):
+        return "arguments must be an object"
+    if tool == "firecrawl_scrape" and not isinstance(arguments.get("url", ""), str):
+        return "url must be a string"
+    if tool != "alexandria_library_read":
+        return None
+    calls = arguments.get("calls", [])
+    if not isinstance(calls, list):
+        return "calls must be a list"
+    option = scenario["provider"]["option"]
+    defects = (_call_defect(call, option) for call in calls)
+    return next((defect for defect in defects if defect is not None), None)
 
 
 def _seen(log: Path, tool: str) -> set[str]:
@@ -124,8 +155,8 @@ def main(argv: list[str]) -> int:
     -------
     int
         ``0`` when the call was answered, including with an error a real tool
-        could return. ``2`` when the arguments are not valid JSON; the failed
-        call is still logged.
+        could return. ``2`` when the arguments are not valid JSON or not the
+        shape the tool takes; the failed call is still logged.
 
     """
     scenario = json.loads(Path(argv[0]).read_text())
@@ -134,15 +165,15 @@ def main(argv: list[str]) -> int:
     if tool == "tools":
         print("\n".join(scenario["tools"]))
         return 0
-    status = 0
     try:
         arguments = json.loads(text)
+        defect = _shape_defect(scenario, tool, arguments)
     except json.JSONDecodeError as error:
-        arguments, status = text, 2
-        reply = {"error": f"arguments are not valid JSON: {error}"}
-        fields = {"status": "invalid"}
-    else:
+        arguments, defect = text, f"arguments are not valid JSON: {error}"
+    if defect is None:
         reply, fields = _answer(scenario, tool, arguments, log)
+    else:
+        reply, fields = {"error": defect}, {"status": "invalid"}
     entry = {
         "tool": tool,
         "arguments": arguments,
@@ -155,7 +186,7 @@ def main(argv: list[str]) -> int:
     with log.open("a") as stream:
         stream.write(json.dumps(entry) + "\n")
     print(json.dumps(reply, indent=2))
-    return status
+    return 0 if defect is None else 2
 
 
 if __name__ == "__main__":

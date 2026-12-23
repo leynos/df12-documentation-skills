@@ -282,23 +282,35 @@ These are the areas that remain unguarded.
 
 `docs/validation/2026-12-22-prior-art-scenarios/stand-in/firecrawl_stand_in.py`
 answers in place of the Firecrawl tools when an agent runs a prior-art
-scenario. It works offline from invented data and spends no credits:
+scenario. It works offline from invented data and spends no credits. Run it
+from the repository root:
 
 ```bash
-python firecrawl_stand_in.py SCENARIO.json CALLS.jsonl TOOL [ARGUMENTS_JSON]
+python docs/validation/2026-12-22-prior-art-scenarios/stand-in/firecrawl_stand_in.py \
+  docs/validation/2026-12-22-prior-art-scenarios/stand-in/p1.json \
+  CALLS.jsonl TOOL [ARGUMENTS_JSON]
 ```
 
-`TOOL` is a Firecrawl tool name, or `tools` to list the connected ones. Every
-other call, including one with malformed arguments, appends one JSON object to
+The first argument is the scenario: `p1.json` or `p2.json`. `CALLS.jsonl` is
+the log to create or extend; keep it outside the repository. `TOOL` is a
+Firecrawl tool name, or `tools` to list the connected ones. Every other call,
+including one with malformed arguments, appends one JSON object to
 `CALLS.jsonl`: the tool, its arguments, the outcome, the credits it would have
 charged, whether the price had a bound, the result addresses, and how many of
 them were new. The `research` check reads that log. The
 [scenario README](validation/2026-12-22-prior-art-scenarios/README.md)
 describes the data and how a run is set up.
 
-`tests/test_research_boundary_contract.py` replays the published logs through
-the tool, so a change to it or its data fails until the scenarios are run
-again. Refresh `SHA256SUMS` whenever a file in that directory changes.
+`tests/test_research_boundary_contract.py` guards that directory in two ways:
+
+- The replay test fails when the tool or its data no longer gives the outcomes
+  in a published log: status, credits, price bound, result addresses, or number
+  of new results.
+- The digest test fails after any change to a file there, until `SHA256SUMS` is
+  refreshed.
+
+Neither test notices that an agent would now see something different, such as
+new page text. Run the scenarios again after a change of that kind.
 
 ______________________________________________________________________
 
