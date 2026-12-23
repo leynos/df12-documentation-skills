@@ -21,7 +21,19 @@ _DEFINITION_OPENER = re.compile(r"^\s{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:\s*$")
 
 
 def reference_definition_text(text: str) -> str | None:
-    """Return a standalone reference definition, allowing a list marker."""
+    """Return a standalone reference definition, allowing a list marker.
+
+    Parameters
+    ----------
+    text : str
+        One Markdown line without its line ending.
+
+    Returns
+    -------
+    str | None
+        The definition text, stripped of any leading list marker, or ``None``
+        when the line is not a standalone reference definition.
+    """
     if _REFERENCE_DEFINITION.match(text):
         return text
     item = _LIST_ITEM.match(text)
@@ -37,7 +49,23 @@ def wrapped_definition(
     items: Sequence[_ProseLine | None],
     index: int,
 ) -> tuple[str, list[tuple[int, int]], int] | None:
-    """Return a wrapped reference definition starting at an item index."""
+    """Return a wrapped reference definition starting at an item index.
+
+    Parameters
+    ----------
+    items : Sequence[_ProseLine | None]
+        Scanned lines, where ``None`` marks excluded content. ``index`` must
+        be a valid index into this sequence.
+    index : int
+        Index of the candidate definition opener.
+
+    Returns
+    -------
+    tuple[str, list[tuple[int, int]], int] | None
+        Joined definition text, offset-to-physical-line map, and the index of
+        the first line after the definition and any title line, or ``None``
+        when no wrapped definition starts at ``index``.
+    """
     first = items[index]
     if first is None or not _DEFINITION_OPENER.match(first.text):
         return None
@@ -71,7 +99,23 @@ def single_line_definition(
     items: Sequence[_ProseLine | None],
     index: int,
 ) -> tuple[str, list[tuple[int, int]], int] | None:
-    """Return a reference definition whose destination is on its first line."""
+    """Return a reference definition whose destination is on its first line.
+
+    Parameters
+    ----------
+    items : Sequence[_ProseLine | None]
+        Scanned lines, where ``None`` marks excluded content. ``index`` must
+        be a valid index into this sequence.
+    index : int
+        Index of the candidate definition line.
+
+    Returns
+    -------
+    tuple[str, list[tuple[int, int]], int] | None
+        Definition text, offset-to-physical-line map, and the index of the
+        first line after the definition and any following title line, or
+        ``None`` when the line is not a reference definition.
+    """
     first = items[index]
     if first is None:
         return None

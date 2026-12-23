@@ -127,6 +127,7 @@ class _ProseLine(NamedTuple):
     text: str
     quote_depth: int
     starts_list_item: bool
+    lazy: bool = False
 
 
 class _BlockState(NamedTuple):
@@ -145,6 +146,7 @@ class _LineMatch(NamedTuple):
     remaining: str
     allow_any_marker: bool
     column: int
+    lazy: bool = False
 
 
 class _OpenedLine(NamedTuple):
@@ -196,7 +198,11 @@ def _append_prose_line(
         _flush_block(blocks, block_lines)
     if block_lines and item.starts_list_item:
         _flush_block(blocks, block_lines)
-    if _starts_standalone_block(item.text, block_lines=block_lines):
+    if _starts_standalone_block(
+        item.text,
+        block_lines=block_lines,
+        lazy=item.lazy,
+    ):
         _flush_block(blocks, block_lines)
         blocks.append((item.text, [(0, item.number)]))
         return item.quote_depth
@@ -208,10 +214,13 @@ def _starts_standalone_block(
     text: str,
     *,
     block_lines: list[tuple[int, str]],
+    lazy: bool = False,
 ) -> bool:
     """Return whether a line forms its own block instead of prose."""
     if _HEADING.match(text) or _THEMATIC_BREAK.match(text):
         return True
+    if lazy:
+        return False
     return bool(block_lines) and _SETEXT_UNDERLINE.match(text) is not None
 
 
@@ -305,13 +314,15 @@ def _match_container(
             allow_any_marker=True,
             column=base,
         )
-    if paragraph_active and _is_lazy_paragraph_line(remaining):
+    lazy = paragraph_active and _is_lazy_paragraph_line(remaining)
+    if lazy:
         context.matched.extend(context.remaining_containers)
     return _LineMatch(
         tuple(context.matched),
         remaining,
         allow_any_marker=False,
         column=base,
+        lazy=lazy,
     )
 
 
@@ -323,6 +334,13 @@ def _mismatched_quote(
     """Return state when a block quote marker is absent from a line."""
     if paragraph_active and _is_lazy_paragraph_line(mismatch.text):
         mismatch.matched.extend(mismatch.remaining)
+        return _LineMatch(
+            tuple(mismatch.matched),
+            mismatch.text,
+            allow_any_marker=False,
+            column=mismatch.column,
+            lazy=True,
+        )
     return _LineMatch(
         tuple(mismatch.matched),
         mismatch.text,
@@ -498,12 +516,14 @@ def _process_line(
         opened.text,
         _quote_depth(opened.containers),
         opened.starts_list_item,
+        match.lazy,
     )
     return _block_state(
         opened.containers,
         paragraph_active=_opens_paragraph(
             opened.text,
             paragraph_active=paragraph_continues,
+            lazy=match.lazy,
         ),
     ), prose
 
@@ -566,14 +586,19 @@ def _starts_indented_code(text: str, *, paragraph_active: bool) -> bool:
     return _is_indented_code(text) and not paragraph_active
 
 
-def _opens_paragraph(text: str, *, paragraph_active: bool) -> bool:
+def _opens_paragraph(
+    text: str,
+    *,
+    paragraph_active: bool,
+    lazy: bool = False,
+) -> bool:
     """Return whether a nonblank line opens or continues a paragraph."""
     if not text.strip() or _HEADING.match(text):
         return False
     if _THEMATIC_BREAK.match(text):
         return False
     if paragraph_active:
-        return not _SETEXT_UNDERLINE.match(text)
+        return lazy or not _SETEXT_UNDERLINE.match(text)
     return reference_definition_text(text) is None
 
 

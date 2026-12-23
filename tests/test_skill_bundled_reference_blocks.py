@@ -699,3 +699,27 @@ def test_reference_like_line_cannot_interrupt_a_paragraph(
         _report_expected("references/absent.md", line=3),
         "reference-like line interrupted a paragraph and hid a reference",
     )
+
+
+def test_lazy_setext_like_line_continues_quoted_paragraph(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A lazy underline cannot form a setext heading in a block quote."""
+    _assert_missing(
+        missing_report,
+        "> Title\n===\n    Read `references/absent.md`.\n",
+        _report_expected("references/absent.md", line=3),
+        "lazy setext-like line ended a quoted paragraph",
+    )
+
+
+def test_explicit_quoted_setext_underline_ends_heading(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An explicitly quoted underline ends the heading before indented code."""
+    assert (
+        missing_report(
+            markdown="> Title\n> ===\n>     Read `references/absent.md`.\n",
+        )
+        == []
+    ), "explicit setext heading did not hide indented code"
