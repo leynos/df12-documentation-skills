@@ -1,0 +1,309 @@
+"""Contract: bundled skill references resolve to shipped files.
+
+Skills ship guidance in Markdown beside their ``SKILL.md`` manifests. An inline
+``references/`` path is relative to the owning skill directory, while a
+``../`` path and every qualified Markdown link destination resolve from their
+source document. Companion-skill paths must stay inside ``skills/``. No skill
+may use the installation-specific ``/mnt/skills/`` prefix.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILLS_ROOT = ROOT / "skills"
+PROHIBITED_PREFIX = "/mnt/skills/"
+_FENCED_BLOCK = re.compile(r"^\s*(?:```|~~~)")
+_INLINE_CODE = re.compile(r"`([^`\n]+)`")
+_MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\((?P<destination>[^)\s]+)(?:\s+[^)]*)?\)")
+_EXTERNAL_REFERENCES = frozenset({
+    (
+        "tech-design-doc/references/architecture-contract.md",
+        "references/execplan-template.md",
+    ),
+})
+
+
+def _is_bundled_reference(reference: str) -> bool:
+    """Return whether a token explicitly names a bundled skill file."""
+    return (
+        reference.startswith(("references/", "../", "./"))
+        or reference == "SKILL.md"
+        or reference.endswith("/SKILL.md")
+    )
+
+
+def _prose_lines(lines: list[str]) -> list[tuple[int, str]]:
+    """Return non-fenced lines with their one-based line numbers."""
+    prose: list[tuple[int, str]] = []
+    in_fence = False
+    for number, line in enumerate(lines, 1):
+        if _FENCED_BLOCK.match(line):
+            in_fence = not in_fence
+            continue
+        if not in_fence:
+            prose.append((number, line))
+    return prose
+
+
+def _line_references(line: str) -> tuple[list[str], list[str]]:
+    """Return Markdown link destinations and non-link inline code tokens."""
+    destinations: list[str] = []
+    prose_chars: list[str] = []
+    last = 0
+    for match in _MARKDOWN_LINK.finditer(line):
+        destinations.append(match.group("destination"))
+        prose_chars.extend((
+            line[last : match.start()],
+            " " * len(match.group(0)),
+        ))
+        last = match.end()
+    prose_chars.append(line[last:])
+    inline = _INLINE_CODE.findall("".join(prose_chars))
+    return destinations, inline
+
+
+def _skill_root_for(source: Path, skills_root: Path) -> Path:
+    """Return the owning skill directory for a Markdown source."""
+    return skills_root / source.relative_to(skills_root).parts[0]
+
+
+def _inline_base(reference: str, source: Path, skill_root: Path) -> Path:
+    """Return the base directory for an inline-code path reference."""
+    if reference.startswith("references/") or reference == "SKILL.md":
+        return skill_root
+    return source.parent
+
+
+def _resolved_target(
+    reference: str,
+    base: Path,
+    skills_root: Path,
+) -> Path | None:
+    """Resolve a bundled reference, or return None when it is external."""
+    if not _is_bundled_reference(reference):
+        return None
+    path_part = reference.split("#", 1)[0]
+    target = (base / path_part).resolve()
+    if not target.is_relative_to(skills_root.resolve()):
+        return None
+    return target
+
+
+def _missing_target(reference: str, base: Path, skills_root: Path) -> str | None:
+    """Return the skill-relative missing target for a bundled reference."""
+    target = _resolved_target(reference, base, skills_root)
+    if target is None or target.is_file():
+        return None
+    return target.relative_to(skills_root.resolve()).as_posix()
+
+
+def _line_candidates(
+    line: str,
+    source: Path,
+    skill_root: Path,
+) -> list[tuple[str, Path]]:
+    """Return qualified bundled references on a line with their base paths."""
+    destinations, inline = _line_references(line)
+    candidates = [
+        (reference, source.parent)
+        for reference in destinations
+        if _is_bundled_reference(reference)
+    ]
+    candidates.extend(
+        (reference, _inline_base(reference, source, skill_root))
+        for reference in inline
+        if _is_bundled_reference(reference)
+    )
+    return candidates
+
+
+def _prohibited_problems(source: Path, skills_root: Path) -> list[str]:
+    """Return one problem for each prohibited path prefix in a skill file."""
+    relative = source.relative_to(skills_root).as_posix()
+    return [
+        f"{relative}:{number}: uses prohibited path prefix {PROHIBITED_PREFIX}"
+        for number, line in enumerate(
+            source.read_text(encoding="utf-8").splitlines(),
+            1,
+        )
+        if PROHIBITED_PREFIX in line
+    ]
+
+
+def _bundled_problems(source: Path, skills_root: Path) -> list[str]:
+    """Return one problem for each bundled reference that is missing."""
+    relative = source.relative_to(skills_root).as_posix()
+    skill_root = _skill_root_for(source, skills_root)
+    lines = source.read_text(encoding="utf-8").splitlines()
+    problems: list[str] = []
+    for number, line in _prose_lines(lines):
+        for reference, base in _line_candidates(line, source, skill_root):
+            if (relative, reference) in _EXTERNAL_REFERENCES:
+                continue
+            missing = _missing_target(reference, base, skills_root)
+            if missing is not None:
+                problems.append(
+                    f"{relative}:{number}: {reference} resolves to missing {missing}"
+                )
+    return problems
+
+
+def _prohibited_prefix_problems(skills_root: Path) -> list[str]:
+    """Return every prohibited-prefix problem under a skills tree."""
+    problems: list[str] = []
+    for source in sorted(skills_root.rglob("*.md")):
+        problems.extend(_prohibited_problems(source, skills_root))
+    return problems
+
+
+def _missing_bundled_problems(skills_root: Path) -> list[str]:
+    """Return every missing bundled-reference problem under a skills tree."""
+    problems: list[str] = []
+    for source in sorted(skills_root.rglob("*.md")):
+        problems.extend(_bundled_problems(source, skills_root))
+    return problems
+
+
+def _write(path: Path, text: str) -> None:
+    """Create parent directories and write UTF-8 text to a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _materialise_skill(skills_root: Path) -> Path:
+    """Write a valid skill tree with local and companion references."""
+    skill = skills_root / "first-skill"
+    companion = skills_root / "companion"
+    _write(skill / "SKILL.md", "# First\n\nRead `references/guide.md`.\n")
+    _write(
+        skill / "references/guide.md",
+        "# Guide\n\nRead `../SKILL.md` and "
+        "[the guide](../references/guide.md#guide).\n",
+    )
+    _write(companion / "SKILL.md", "# Companion\n\nRead `references/notes.md`.\n")
+    _write(companion / "references/notes.md", "# Notes\n")
+    return skill
+
+
+def test_no_skill_uses_the_installation_specific_prefix() -> None:
+    """No shipped skill Markdown refers to the /mnt/skills/ prefix."""
+    assert _prohibited_prefix_problems(SKILLS_ROOT) == []
+
+
+def test_every_bundled_reference_resolves_to_a_shipped_file() -> None:
+    """Every bundled reference under skills/ names an existing file."""
+    assert _missing_bundled_problems(SKILLS_ROOT) == []
+
+
+def test_the_fixture_tree_satisfies_the_contract(tmp_path: Path) -> None:
+    """A complete skill fixture has no prohibited or missing reference."""
+    skills_root = tmp_path / "skills"
+    _materialise_skill(skills_root)
+
+    assert _prohibited_prefix_problems(skills_root) == []
+    assert _missing_bundled_problems(skills_root) == []
+
+
+def test_a_missing_local_reference_is_reported(tmp_path: Path) -> None:
+    """An inline references/ path that does not exist is reported."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(skill / "SKILL.md", "Read `references/absent.md`.\n")
+
+    assert _missing_bundled_problems(skills_root) == [
+        (
+            "first-skill/SKILL.md:1: references/absent.md resolves to missing "
+            "first-skill/references/absent.md"
+        )
+    ]
+
+
+def test_a_missing_companion_skill_reference_is_reported(tmp_path: Path) -> None:
+    """An inline ../ path into a companion skill must resolve inside skills/."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(skill / "SKILL.md", "Read `../companion/references/notes.md`.\n")
+    _write(skills_root / "companion/SKILL.md", "# Companion\n")
+    (skills_root / "companion/references/notes.md").unlink()
+
+    assert _missing_bundled_problems(skills_root) == [
+        (
+            "first-skill/SKILL.md:1: ../companion/references/notes.md resolves to "
+            "missing companion/references/notes.md"
+        )
+    ]
+
+
+def test_a_missing_markdown_link_destination_is_reported(tmp_path: Path) -> None:
+    """A qualified Markdown link to a missing bundled file is reported."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(skill / "SKILL.md", "See [the guide](references/absent.md).\n")
+
+    assert _missing_bundled_problems(skills_root) == [
+        (
+            "first-skill/SKILL.md:1: references/absent.md resolves to missing "
+            "first-skill/references/absent.md"
+        )
+    ]
+
+
+def test_markdown_link_labels_are_not_treated_as_paths(tmp_path: Path) -> None:
+    """Code spans inside link labels are not resolved as separate paths."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(
+        skill / "SKILL.md",
+        "Read [`references/absent-label.md`](../companion/references/notes.md).\n",
+    )
+
+    assert _missing_bundled_problems(skills_root) == []
+
+
+def test_markdown_links_resolve_from_their_source_document(tmp_path: Path) -> None:
+    """A Markdown link resolves from the document that contains it."""
+    skills_root = tmp_path / "skills"
+    _materialise_skill(skills_root)
+
+    assert _missing_bundled_problems(skills_root) == []
+
+
+def test_a_prohibited_prefix_is_reported(tmp_path: Path) -> None:
+    """An installation-specific /mnt/skills/ path is reported with its line."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(
+        skill / "SKILL.md",
+        "Read `/mnt/skills/user/first-skill/references/guide.md`.\n",
+    )
+
+    assert _prohibited_prefix_problems(skills_root) == [
+        "first-skill/SKILL.md:1: uses prohibited path prefix /mnt/skills/"
+    ]
+
+
+def test_examples_project_paths_urls_and_external_template_are_ignored(
+    tmp_path: Path,
+) -> None:
+    """Examples and non-bundled paths do not fail the bundled reference check."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(
+        skill / "SKILL.md",
+        "# First\n\n"
+        "```markdown\n"
+        "Read `references/missing-example.md`.\n"
+        "```\n\n"
+        "Project paths: `docs/output.md` and [guide](docs/output.md).\n"
+        "Supporting doc: `../../../docs/absent.md`.\n"
+        "External: [site](https://example.com/references/missing.md).\n",
+    )
+    _write(
+        skills_root / "tech-design-doc/references/architecture-contract.md",
+        "Read the installed `execplans` skill and `references/execplan-template.md`.\n",
+    )
+
+    assert _missing_bundled_problems(skills_root) == []

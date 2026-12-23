@@ -314,6 +314,35 @@ new page text. Run the scenarios again after a change of that kind.
 
 ______________________________________________________________________
 
+## Bundled skill references
+
+`tests/test_skill_bundled_references.py` checks the paths that skill Markdown
+uses to name bundled files. No skill may contain the installation-specific
+`/mnt/skills/` prefix.
+
+The supported bundled reference forms are:
+
+- Inline code that starts with `references/` resolves from the owning skill
+  directory, so `references/conventions.md` names a file beside that skill's
+  `SKILL.md`.
+- Inline code `SKILL.md` resolves to the owning skill's manifest.
+- Inline code or a Markdown link destination that starts with `../` or `./`
+  resolves from the source document's directory. A companion-skill reference
+  such as `../roadmap-doc/references/conventions.md` must resolve inside
+  `skills/`; paths escaping `skills/` are treated as project references rather
+  than bundled files.
+- A Markdown link destination that starts with `references/` resolves from the
+  source document's directory. Code spans inside a link label are part of the
+  label and are not resolved as separate paths.
+
+The check reports the source path, line number, reference, and missing target.
+Fenced code blocks, project output paths, URLs, and the explicitly external
+ExecPlan template referred to by the installed `execplans` skill are excluded;
+a bundled reference must name an existing file. Add a real bundled file and
+reference it with one of the forms above.
+
+______________________________________________________________________
+
 ## CmdMox test doubles
 
 CmdMox supplies the command doubles used by
