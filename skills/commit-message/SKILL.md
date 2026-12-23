@@ -116,14 +116,23 @@ git diff --cached --quiet --ignore-submodules=none --no-relative &&
 
 The message must be a fixed, single-line CI message of the form shown above. If
 a milestone name is substituted, keep the quoted text literal with single
-quotes so values such as `$HOME` or command substitutions are not expanded; if
-the name contains a single quote or safe quoting is uncertain, use the
-file-backed `git commit -F` workflow instead. `--allow-empty` does not discard
-staged content, so anything staged would still be committed; chaining the
-commands with `&&` means the commit runs only when the cached diff check above
-confirms that nothing is staged. Never include staged changes under the
-exception. Every commit that records a change, and every multi-line message,
-must use the file-backed `git commit -F` workflow.
+quotes so values such as `$HOME` or command substitutions are not expanded. If
+the name contains a single quote or safe quoting is uncertain, write the
+message with the file-backed temporary file and quoted heredoc from
+[Workflow](#workflow) and use this guarded commit command instead of
+`git commit -F`:
+
+```bash
+git diff --cached --quiet --ignore-submodules=none --no-relative &&
+  git commit --allow-empty -F "$COMMIT_MSG_DIR/COMMIT_MSG.md"
+```
+
+The workflow's EXIT trap still cleans up the temporary message file.
+`--allow-empty` does not discard staged content, so anything staged would still
+be committed; chaining the commands with `&&` means the commit runs only when
+the cached diff check above confirms that nothing is staged. Never include
+staged changes under the exception. Every commit that records a change, and
+every multi-line message, must use the file-backed `git commit -F` workflow.
 
 ### Why a file, not a string
 
