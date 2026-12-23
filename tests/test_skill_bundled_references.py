@@ -27,7 +27,7 @@ _MARKDOWN_LINK = re.compile(
 )
 _REFERENCE_DEFINITION = re.compile(
     r"^\s{0,3}\[(?!\^)[^\]]+\]:\s*(?P<destination><[^>\n]+>|\S+)"
-    r"""(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*$"""
+    r"""(?:\s+(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\((?:[^()\\\n]|\\.)*\)))?\s*$"""
 )
 _URL_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _MARKDOWN_ESCAPE_OR_ENTITY = re.compile(
@@ -456,6 +456,23 @@ def test_reference_like_prose_still_scans_inline_links(tmp_path: Path) -> None:
             "first-skill/references/absent.md"
         )
     ], "inline link after reference-like prose was not reported"
+
+
+def test_reference_title_with_escaped_quote_is_checked(tmp_path: Path) -> None:
+    """A reference definition title may contain an escaped quote."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(
+        skill / "SKILL.md",
+        '[guide]: references/absent.md "a \\"quoted\\" title"\n',
+    )
+
+    assert _missing_bundled_problems(skills_root) == [
+        (
+            "first-skill/SKILL.md:1: references/absent.md resolves to missing "
+            "first-skill/references/absent.md"
+        )
+    ], "reference definition with escaped title quote was not reported"
 
 
 def test_footnote_content_is_scanned_for_references(tmp_path: Path) -> None:
