@@ -317,8 +317,9 @@ ______________________________________________________________________
 ## Bundled skill references
 
 `tests/test_skill_bundled_references.py` checks the paths that skill Markdown
-uses to name bundled files. No skill may contain the installation-specific
-`/mnt/skills/` prefix.
+uses to name bundled files, using the scanner in
+`tests/skill_bundled_reference_scan.py`. No skill may contain the
+installation-specific `/mnt/skills/` prefix.
 
 The supported bundled reference forms are:
 
@@ -333,8 +334,9 @@ The supported bundled reference forms are:
   than bundled files.
 - Inline and reference-style Markdown link destinations resolve from the source
   document's directory. Link destinations may contain balanced or escaped
-  parentheses. Code spans inside a link label and link-shaped text inside an
-  inline code span are not treated as links.
+  parentheses; link labels may contain escaped or nested brackets and code
+  spans. Code spans inside a link label and link-shaped text inside an inline
+  code span are not treated as links.
 
 The check reports the source path, line number, reference, and missing target.
 Fenced code blocks, including fenced blocks inside block quotes, project output
