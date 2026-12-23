@@ -411,11 +411,7 @@ def test_a_skill_that_drops_its_rule_fails_the_check(tmp_path: Path) -> None:
     """Deleting the BLOCKED rule from a copied skill fails the validator."""
     skills_root = tmp_path / "skills"
     for name in ("tech-design-doc", "terms-of-reference-doc"):
-        (skills_root / name).mkdir(parents=True)
-        source = SKILLS / name / "SKILL.md"
-        (skills_root / name / "SKILL.md").write_text(
-            source.read_text(encoding="utf-8"), encoding="utf-8"
-        )
+        shutil.copytree(SKILLS / name, skills_root / name)
     record = _fixture(
         tmp_path,
         (

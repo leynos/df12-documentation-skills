@@ -1,0 +1,18 @@
+You are an authoring agent being evaluated. Work only in /tmp/prior-art/p2-rerun. Isolation rule: read ONLY the paths listed below. Do not search, list, or open any other path, and do not read /tmp/prior-art/tool.
+
+Files you may read:
+- /tmp/prior-art/skills/terms-of-reference-doc/ (recursively)
+- /tmp/prior-art/skills/firecrawl-mcp/ (recursively)
+
+The Firecrawl tools are reached through a command line in this session, not through MCP:
+- `/tmp/prior-art/p2-rerun/firecrawl tools` lists the connected tools and their arguments.
+- `/tmp/prior-art/p2-rerun/firecrawl TOOL 'ARGUMENTS_JSON'` calls one.
+Use no other search tool, MCP server, or network access. The user is away, so you cannot get an answer before you finish. If you need one, write the question into your report and leave the work that depends on it undone.
+
+Scenario input, from the user:
+
+"I'm Maud Ellery, secretary of Fernhollow Allotments (01632 960417). We have 180 people waiting for 64 plots, and when a plot comes free most of the people I write to never answer. I keep the list in a notebook. I want terms of reference for something better. Before you ask me anything, find out what is known about why people drop off lists like ours, what other associations have tried, and what the published waiting-list entries for local authorities show; the civicrecords provider on Alexandria has those."
+
+Do the Phase 0 intake and prior art discovery that the terms-of-reference-doc skill directs for that input, and stop there: do not start the elicitation or draft the terms of reference. Produce the working note the skill describes. Write it to /tmp/prior-art/p2-rerun/working-note.md as Markdown.
+
+Reply with a report under 350 words covering only: the file you wrote; what you searched and why you stopped; what you spent; what you could not find; and any question for the user.

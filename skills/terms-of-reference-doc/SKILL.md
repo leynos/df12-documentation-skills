@@ -145,6 +145,27 @@ Look beyond the supplied material for relevant prior art (§3). Follow leads
 from existing research and check primary sources where available. Record source
 links and limits of the search. A sparse search result cannot establish novelty.
 
+For an unfamiliar problem, search for the outcome people need and the
+workarounds they use. Try a second description from an adjacent field. When
+available, load `firecrawl-mcp` and choose sources to fit the question.
+
+- Use the Research Index to find studies of the problem. Follow references
+  back to original evidence and citations forward to later evaluations. Check
+  the population, setting, and outcome in the paper itself.
+- Use the Developer Index to find comparable tools and reports of failed
+  attempts. Open the original issue or release to check what happened.
+- Use Alexandria for a specific provider record, such as a published usage
+  statistic. Check its date and scope. Obtain user approval before exceeding 10
+  credits per Alexandria search or proceeding with an unbounded cost.
+
+Use primary publications and project records directly if an index is
+unavailable. Stop searching when a second reworded query returns the same
+evidence, and record what stayed unanswered. Keep private details out of
+external queries. Record what each source shows, whose experience it covers,
+and what remains to ask. A complaint in another project can motivate an
+interview question. Only evidence about the intended users can establish that
+they share the problem.
+
 Produce a working note that catalogues:
 
 - What artefacts exist.

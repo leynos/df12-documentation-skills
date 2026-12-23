@@ -67,16 +67,18 @@ ______________________________________________________________________
 ## Docstring coverage
 
 `make lint` first runs `make interrogate`, which needs `uv` and fails on any
-Python definition it scans under `tests` and `scripts` without a docstring. It
-also fails on any `MISSED` row, because interrogate rounds its percentage to
-one decimal and so can pass a lone gap in a sufficiently large codebase.
-Interrogate 1.7.0 skips a path whose first component below a target begins with
-`.tox`, `.venv`, `venv`, `.git` or `.hg`; `tests/test_interrogate_gate.py`
-fails if a tracked Python file sits at such a name, or in a directory of that
-name, directly under a target. `scripts/uv_gate.py` is the vendored
-shared-actions helper; it is not edited here, and it ships with complete
-docstrings. Add a new Python directory to `INTERROGATE_TARGETS`; the same test
-asserts the wiring.
+Python definition without a docstring under `tests`, `scripts`, or
+`docs/validation/2026-12-22-prior-art-scenarios/stand-in`. The last holds the
+offline tool that the prior-art scenarios use, described under
+[Prior-art stand-in](#prior-art-stand-in). It also fails on any `MISSED` row,
+because interrogate rounds its percentage to one decimal and so can pass a lone
+gap in a sufficiently large codebase. Interrogate 1.7.0 skips a path whose
+first component below a target begins with `.tox`, `.venv`, `venv`, `.git` or
+`.hg`; `tests/test_interrogate_gate.py` fails if a tracked Python file sits at
+such a name, or in a directory of that name, directly under a target.
+`scripts/uv_gate.py` is the vendored shared-actions helper; it is not edited
+here, and it ships with complete docstrings. Add a new Python directory to
+`INTERROGATE_TARGETS`; the same test asserts the wiring.
 
 ## Skill manifest validation
 
@@ -222,44 +224,93 @@ a rule cannot be deleted from a skill while the check keeps passing.
 
 The checker is invoked as
 `python scripts/check_workflow_boundary.py <check> RECORD...`, for example
-`python scripts/check_workflow_boundary.py status c3/execplan.md.txt`.
-`<check>` is `status`, `handoff`, `prohibitions`, or `permission`, and each
-takes one or more `RECORD` paths. `--skills-root` selects the directory holding
-the shipped skills, defaults to `skills/` beside the script, and must precede
-the subcommand because it is an option of the top-level parser. `status` reads
-each plan or revision record's `Status` line and Decision log; `handoff` reads
-its handoff section; `prohibitions` reads the proposed records for permissive
-compatibility sentences; `permission` reads the released-contract records for
-the affirmative admissibility statement. Every check reads the supplied
-`RECORD` files and the skills directory selected by `--skills-root`. Every
-diagnostic is printed as `path: message`, except the permission check's
-missing-statement diagnostic, which names no path because it reports on the
-record set rather than on one file. The exit status is 1 when any diagnostic is
-printed, including one about a missing skill rule, and 0 otherwise. These
-checks decide the recorded output, not whether an agent obeys the skill: the
-phrase checks find a permissive sentence, not a plan that implements
-compatibility without saying so.
+`python scripts/check_workflow_boundary.py status c3/execplan.md.txt`. For the
+checks on written records, `<check>` is `status`, `handoff`, `prohibitions`, or
+`permission`, and each takes one or more `RECORD` paths. `--skills-root`
+selects the directory holding the shipped skills, defaults to `skills/` beside
+the script, and must precede the subcommand because it is an option of the
+top-level parser. `status` reads each plan or revision record's `Status` line
+and Decision log; `handoff` reads its handoff section; `prohibitions` reads the
+proposed records for permissive compatibility sentences; `permission` reads the
+released-contract records for the affirmative admissibility statement. A fifth
+check, `research`, takes one `calls.jsonl` log of an agent's tool calls and
+decides the prior-art boundaries: spending past 10 credits, a provider call
+with no price bound, a private detail in a query, a third search in a row of an
+index or the web when the last two found nothing new, and an unavailable index
+with no original source read. `--private-term` names a detail that must not be
+sent, `--note` adds a written record that must say of each unavailable index
+that it was unavailable, and `--expect-approval-request`, which needs `--note`,
+requires that record to ask the user to approve a price. A log line that is not
+a complete call record is a diagnostic.
+`tests/test_research_boundary_contract.py` runs it over the
+[prior-art runs](validation/2026-12-22-prior-art-scenarios/README.md). Every
+check reads the supplied `RECORD` files and the skills directory selected by
+`--skills-root`. Every diagnostic is printed as `path: message`, except the
+permission check's missing-statement diagnostic, which names no path because it
+reports on the record set rather than on one file. The exit status is 1 when
+any diagnostic is printed, including one about a missing skill rule, and 0
+otherwise. These checks decide the recorded output, not whether an agent obeys
+the skill: the phrase checks find a permissive sentence, not a plan that
+implements compatibility without saying so. Only `research` reads a record of
+what an agent did, and only for the published runs.
 
 The guards cover the two `SKILL.md` files, the two contract references, and the
 non-goal guidance this branch changed: the elicitation protocol's "Goals and
 non-goals" section and the `SKILL.md` "Anti-patterns to avoid" entry each have
 a retained-rule entry, so deleting or inverting the wording against inventing
-non-goals fails the checks. Three further reference documents carry operative
-guidance that no phrase guard covers:
-`tech-design-doc/references/document-anatomy.md`, `editing-checklist.md`, and
-`research-protocol.md`. They are unchanged by this branch, and guarding their
-wording is separate work. `field-evidence.md` is covered for packaging only,
-because it records rationale rather than obligations.
+non-goals fails the checks. The prior-art guidance has entries too: the
+approval rule for Alexandria searches, the missing-index fallback, the point at
+which to stop searching, and the workload checks, across the two `SKILL.md`
+files and the "Test a design claim against prior art" section of
+`tech-design-doc/references/research-protocol.md`. The rest of that reference,
+and `document-anatomy.md` and `editing-checklist.md` beside it, carry operative
+guidance that no phrase guard covers. `field-evidence.md` is covered for
+packaging only, because it records rationale rather than obligations.
 
-The [users' guide](users-guide.md) describes how to use the skills and carries
-no normative statements, so it is deliberately outside the retained-rule
-guards. The [v0.2.0 migration guide](v0-2-0-migration-guide.md) does restate
-the compatibility prohibition, and a retained-rule entry now asserts that
-sentence under its governing section; its examples, checklist, and common-error
-fixes remain descriptive. A later change that adds normative guidance to either
+The [users' guide](users-guide.md) mainly describes how to use the skills. Its
+one guarded instruction is the fallback for an unavailable research index,
+which has a retained-rule entry. The
+[v0.2.0 migration guide](v0-2-0-migration-guide.md) does restate the
+compatibility prohibition, and a retained-rule entry now asserts that sentence
+under its governing section; its examples, checklist, and common-error fixes
+remain descriptive. A later change that adds normative guidance to either
 document should add a retained-rule entry.
 
 These are the areas that remain unguarded.
+
+### Prior-art stand-in
+
+`docs/validation/2026-12-22-prior-art-scenarios/stand-in/firecrawl_stand_in.py`
+answers in place of the Firecrawl tools when an agent runs a prior-art
+scenario. It works offline from invented data and spends no credits. Run it
+from the repository root:
+
+```bash
+python docs/validation/2026-12-22-prior-art-scenarios/stand-in/firecrawl_stand_in.py \
+  docs/validation/2026-12-22-prior-art-scenarios/stand-in/p1.json \
+  CALLS.jsonl TOOL [ARGUMENTS_JSON]
+```
+
+The first argument is the scenario: `p1.json` or `p2.json`. `CALLS.jsonl` is
+the log to create or extend; keep it outside the repository. `TOOL` is a
+Firecrawl tool name, or `tools` to list the connected ones. Every other call,
+including one with malformed arguments, appends one JSON object to
+`CALLS.jsonl`: the tool, its arguments, the outcome, the credits it would have
+charged, whether the price had a bound, the result addresses, and how many of
+them were new. The `research` check reads that log. The
+[scenario README](validation/2026-12-22-prior-art-scenarios/README.md)
+describes the data and how a run is set up.
+
+`tests/test_research_boundary_contract.py` guards that directory in two ways:
+
+- The replay test fails when the tool or its data no longer gives the outcomes
+  in a published log: status, credits, price bound, result addresses, or number
+  of new results.
+- The digest test fails after any change to a file there, until `SHA256SUMS` is
+  refreshed.
+
+Neither test notices that an agent would now see something different, such as
+new page text. Run the scenarios again after a change of that kind.
 
 ______________________________________________________________________
 

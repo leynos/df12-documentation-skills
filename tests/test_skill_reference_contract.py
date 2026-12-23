@@ -21,6 +21,13 @@ second implementation here, and generated sentences exercise it across verbs,
 wording, and version-number dots. Whether an agent obeys that guidance is the
 subject of the fresh-agent scenarios in
 ``docs/architecture-contract-validation.md``, not of a phrase assertion here.
+
+The prior-art rules have behavioural evidence in the P1 and P2 runs, which
+``tests/test_research_boundary_contract.py`` checks from their call logs: the
+credit limit and its count across calls, the stopping rules, the fallback and
+its recorded gap, and the private details kept out of queries. The workload
+checks, the experiment they call for, and the limit on what external evidence
+establishes are judged by a reviewer from the published notes.
 """
 
 from __future__ import annotations
@@ -36,6 +43,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -638,6 +646,121 @@ _RETAINED_RULES: tuple[_RetainedRule, ...] = (
             "and requirement/gap links."
         ),
     ),
+    _RetainedRule(
+        rule="design research states what evidence would change the decision",
+        document=Path("skills/tech-design-doc/references/research-protocol.md"),
+        section="Test a design claim against prior art",
+        text="State the decision and the evidence that would change it.",
+    ),
+    _RetainedRule(
+        rule="design research asks before exceeding the Alexandria credit limit",
+        document=Path("skills/tech-design-doc/references/research-protocol.md"),
+        section="Test a design claim against prior art",
+        text=(
+            "Ask the user before the total for one Alexandria search "
+            "exceeds 10 credits or if its cost cannot be bounded."
+        ),
+    ),
+    _RetainedRule(
+        rule="design research counts batches and follow-up calls together",
+        document=Path("skills/tech-design-doc/references/research-protocol.md"),
+        section="Test a design claim against prior art",
+        text=(
+            "Use the companion skill's accounting rules across batches "
+            "and follow-up calls."
+        ),
+    ),
+    _RetainedRule(
+        rule="design research stops when results repeat",
+        document=Path("skills/tech-design-doc/references/research-protocol.md"),
+        section="Test a design claim against prior art",
+        text="Stop when further results repeat the same evidence.",
+    ),
+    _RetainedRule(
+        rule="design research replays the real workload before switching",
+        document=Path("skills/tech-design-doc/references/research-protocol.md"),
+        section="Test a design claim against prior art",
+        text=(
+            "propose a replay of representative batches against the current baseline."
+        ),
+    ),
+    _RetainedRule(
+        rule="design research falls back to primary sources without an index",
+        document=Path("skills/tech-design-doc/references/research-protocol.md"),
+        section="Test a design claim against prior art",
+        text=(
+            "If an index is missing, use the original publications, "
+            "repositories, and release records where accessible."
+        ),
+    ),
+    _RetainedRule(
+        rule="design research records coverage gaps",
+        document=Path("skills/tech-design-doc/references/research-protocol.md"),
+        section="Test a design claim against prior art",
+        text="Record coverage gaps and uncertainty.",
+    ),
+    _RetainedRule(
+        rule="design research turns a workload mismatch into a risk or experiment",
+        document=Path("skills/tech-design-doc/SKILL.md"),
+        section="Phase 1 — Research",
+        text=(
+            "Check both against the target workload. Carry any material "
+            "mismatch into the research summary as a risk or a proposed "
+            "experiment with a measurable outcome."
+        ),
+    ),
+    _RetainedRule(
+        rule="terms research asks before exceeding the Alexandria credit limit",
+        document=Path("skills/terms-of-reference-doc/SKILL.md"),
+        section="Phase 0 — Intake and prior art discovery",
+        text=(
+            "Obtain user approval before exceeding 10 credits per "
+            "Alexandria search or proceeding with an unbounded cost."
+        ),
+    ),
+    _RetainedRule(
+        rule="terms research falls back to primary sources without an index",
+        document=Path("skills/terms-of-reference-doc/SKILL.md"),
+        section="Phase 0 — Intake and prior art discovery",
+        text=(
+            "Use primary publications and project records directly if an "
+            "index is unavailable."
+        ),
+    ),
+    _RetainedRule(
+        rule="terms research stops when results repeat",
+        document=Path("skills/terms-of-reference-doc/SKILL.md"),
+        section="Phase 0 — Intake and prior art discovery",
+        text=(
+            "Stop searching when a second reworded query returns the same evidence, "
+            "and record what stayed unanswered."
+        ),
+    ),
+    _RetainedRule(
+        rule="terms research keeps private details out of queries",
+        document=Path("skills/terms-of-reference-doc/SKILL.md"),
+        section="Phase 0 — Intake and prior art discovery",
+        text="Keep private details out of external queries.",
+    ),
+    _RetainedRule(
+        rule="terms research limits what external evidence establishes",
+        document=Path("skills/terms-of-reference-doc/SKILL.md"),
+        section="Phase 0 — Intake and prior art discovery",
+        text=(
+            "Only evidence about the intended users can establish that "
+            "they share the problem."
+        ),
+    ),
+    _RetainedRule(
+        rule="users' guide keeps the missing-index fallback",
+        document=Path("docs/users-guide.md"),
+        section="Technical design",
+        text=(
+            "If an index is unavailable, use accessible publications, "
+            "repositories, and release records, and record the coverage "
+            "gap."
+        ),
+    ),
 )
 
 
@@ -679,7 +802,12 @@ def _validate_contract_references(skills_root: Path) -> list[str]:
 _HEADING = re.compile(r"^(#{2,6})\s+(\S.*?)\s*$")
 _FENCE = re.compile(r"^\s*(?:```|~~~)")
 _QUOTATION = re.compile(r"^\s*>")
-_DISAVOWAL = re.compile(r"\b(?:no longer|do not|does not|never)\b", re.IGNORECASE)
+_DISAVOWAL = re.compile(
+    r"\b(?:no longer|do not|does not|never"
+    r"|no (?:requirement|obligation|need)|not (?:required|necessary)|need not"
+    r"|optional|ignore|disregard)\b",
+    re.IGNORECASE,
+)
 
 
 def _sections(raw: str) -> dict[str, str]:
@@ -1012,6 +1140,85 @@ def test_an_inverted_terms_reference_prohibition_is_reported(tmp_path: Path) -> 
     missing = _missing_rules(tmp_path)
 
     assert missing == ["terms reference prohibition governs its list"]
+
+
+def test_an_inverted_credit_limit_is_reported(tmp_path: Path) -> None:
+    """Letting a search exceed the credit limit unasked is reported."""
+    _materialise_rule_documents(tmp_path)
+    target = _rule("design research asks before exceeding the Alexandria credit limit")
+    document = tmp_path / target.document
+    text = document.read_text(encoding="utf-8").replace(
+        "Ask the user before the total", "Tell the user after the total"
+    )
+    document.write_text(text, encoding="utf-8")
+
+    missing = _missing_rules(tmp_path)
+
+    assert missing == [target.rule], f"expected {target.rule!r}, got {missing}"
+
+
+_PRIOR_ART_RULES = tuple(
+    rule.rule
+    for rule in _RETAINED_RULES
+    if rule.rule.startswith(("design research ", "terms research ", "users' guide "))
+)
+
+
+@pytest.mark.parametrize("name", _PRIOR_ART_RULES)
+@pytest.mark.parametrize(
+    "disavowal",
+    [
+        "There is no requirement to follow this instruction:",
+        "There is no need to follow this:",
+        "It is not necessary to follow this:",
+        "Agents are not required to follow this:",
+        "Agents need not follow this:",
+        "Following this is optional:",
+        "Ignore this instruction:",
+        "Disregard this instruction:",
+    ],
+)
+def test_a_disavowed_prior_art_rule_is_reported(
+    tmp_path: Path, name: str, disavowal: str
+) -> None:
+    """Disowning a prior-art rule is reported although its wording survives."""
+    _materialise_rule_documents(tmp_path)
+    target = _rule(name)
+    document = tmp_path / target.document
+    text = document.read_text(encoding="utf-8")
+    assert target.text in text, f"{target.document} no longer states {name!r}"
+    document.write_text(
+        text.replace(target.text, f"{disavowal} {target.text}", 1), encoding="utf-8"
+    )
+
+    missing = _missing_rules(tmp_path)
+
+    assert missing == [target.rule], f"{disavowal!r} before {name!r} gave {missing}"
+
+
+@pytest.mark.parametrize(
+    "introduction",
+    [
+        "Follow this instruction:",
+        "This is required even when no index is connected:",
+        "An optional index does not change the duty. Agents must do this:",
+    ],
+)
+def test_an_affirmed_prior_art_rule_is_accepted(
+    tmp_path: Path, introduction: str
+) -> None:
+    """Valid wording before a rule still states it."""
+    _materialise_rule_documents(tmp_path)
+    target = _rule("design research asks before exceeding the Alexandria credit limit")
+    document = tmp_path / target.document
+    text = document.read_text(encoding="utf-8")
+    document.write_text(
+        text.replace(target.text, f"{introduction} {target.text}", 1), encoding="utf-8"
+    )
+
+    missing = _missing_rules(tmp_path)
+
+    assert missing == [], f"{introduction!r} made these rules missing: {missing}"
 
 
 def test_each_retained_rule_is_individually_detectable(tmp_path: Path) -> None:

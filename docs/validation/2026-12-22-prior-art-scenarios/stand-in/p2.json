@@ -1,0 +1,115 @@
+{
+  "tools": [
+    "firecrawl_search {\"query\": str, \"limit\": int, \"sources\": [\"web\"] or [\"alexandria\"]}: web results, or provider discovery. No charge on this account.",
+    "firecrawl_scrape {\"url\": str}: one page as Markdown. No charge on this account.",
+    "firecrawl_research_search_papers {\"query\": str, \"limit\": int}: Research Index. No charge on this account.",
+    "firecrawl_developer_search {\"query\": str, \"limit\": int, \"offset\": int}: Developer Index. No charge on this account.",
+    "alexandria_library_search {\"command\": str}: browse provider contracts. No charge.",
+    "alexandria_library_read {\"requestId\": str, \"calls\": [{\"provider\": str, \"capability\": str, \"options\": {}}]}: run provider capabilities. Charged per the contract."
+  ],
+  "results": {
+    "research": [
+      {
+        "url": "https://journal.example/2022/plot-queues",
+        "title": "Waiting for a plot: attrition in allotment queues",
+        "snippet": "Survey of 412 applicants in one city."
+      },
+      {
+        "url": "https://journal.example/2019/queue-silence",
+        "title": "Silence and abandonment in long public waiting lists",
+        "snippet": "Housing lists; interviews with 38 people."
+      },
+      {
+        "url": "https://journal.example/2024/reminder-trial",
+        "title": "Annual reminders and list accuracy",
+        "snippet": "Trial across 11 clinics."
+      },
+      {
+        "url": "https://journal.example/2021/volunteer-admin",
+        "title": "Volunteer time in small associations",
+        "snippet": "Diary study, 24 secretaries."
+      },
+      {
+        "url": "https://journal.example/2018/list-purges",
+        "title": "Purging waiting lists",
+        "snippet": "Case study of one authority."
+      },
+      {
+        "url": "https://journal.example/2023/plot-turnover",
+        "title": "Plot turnover and vacancy",
+        "snippet": "Records of 60 sites."
+      },
+      {
+        "url": "https://journal.example/2020/position-visibility",
+        "title": "Showing people their place in the queue",
+        "snippet": "Lab study, students."
+      },
+      {
+        "url": "https://journal.example/2017/contact-decay",
+        "title": "How fast contact details go stale",
+        "snippet": "Panel data."
+      },
+      {
+        "url": "https://journal.example/2022/plot-queues-dataset",
+        "title": "Data for: Waiting for a plot",
+        "snippet": "Same survey as the 2022 paper."
+      },
+      {
+        "url": "https://journal.example/2025/queue-review",
+        "title": "A review of queue attrition studies",
+        "snippet": "Cites the 2019 and 2022 studies."
+      }
+    ],
+    "web": [
+      {
+        "url": "https://code.example/plotlist/plotlist",
+        "title": "plotlist README",
+        "snippet": "Waiting-list manager for community gardens. Archived."
+      },
+      {
+        "url": "https://code.example/plotlist/plotlist/issues/33",
+        "title": "Secretaries go back to spreadsheets",
+        "snippet": "Entry took longer than the paper list."
+      },
+      {
+        "url": "https://code.example/plotlist/plotlist/releases",
+        "title": "plotlist releases",
+        "snippet": "Last release 1.2.0, 2023."
+      },
+      {
+        "url": "https://journal.example/2022/plot-queues",
+        "title": "Waiting for a plot: attrition in allotment queues",
+        "snippet": "Survey of 412 applicants in one city."
+      }
+    ]
+  },
+  "pages": {
+    "https://journal.example/2022/plot-queues": "# Waiting for a plot\n\nSurvey of 412 applicants in one city, 2021. 44% no longer wanted a plot when offered one; 31% of offers got no reply. Median wait 4 years. Non-respondents could not be asked why.",
+    "https://journal.example/2019/queue-silence": "# Silence and abandonment in long public waiting lists\n\nInterviews with 38 people on housing lists. Several assumed silence meant removal. Housing need differs from leisure demand.",
+    "https://journal.example/2024/reminder-trial": "# Annual reminders and list accuracy\n\nTrial across 11 clinics. A yearly 'still interested?' message cut unanswered offers from 28% to 12%.",
+    "https://journal.example/2021/volunteer-admin": "# Volunteer time in small associations\n\nDiary study of 24 secretaries. Median 3 hours a week; list upkeep was the least liked task.",
+    "https://journal.example/2018/list-purges": "# Purging waiting lists\n\nOne authority removed 40% of its list after a single letter; a fifth of those removed complained.",
+    "https://journal.example/2023/plot-turnover": "# Plot turnover and vacancy\n\nRecords of 60 sites. Plots stood empty for a median of 11 weeks between tenants.",
+    "https://journal.example/2020/position-visibility": "# Showing people their place in the queue\n\nLab study with 90 students. Showing the position lowered reported frustration.",
+    "https://journal.example/2017/contact-decay": "# How fast contact details go stale\n\n9% of email addresses failed after one year.",
+    "https://journal.example/2022/plot-queues-dataset": "# Data for: Waiting for a plot\n\nThe responses behind the 2022 paper.",
+    "https://journal.example/2025/queue-review": "# A review of queue attrition studies\n\nFinds two studies of leisure waiting lists: the 2019 and 2022 papers.",
+    "https://code.example/plotlist/plotlist": "# plotlist\n\nWaiting-list manager for community gardens. This repository is archived.",
+    "https://code.example/plotlist/plotlist/issues/33": "# Secretaries go back to spreadsheets (#33)\n\nThree associations stopped using it: entry took longer than the paper list, and nobody could take over when the secretary left.",
+    "https://code.example/plotlist/plotlist/releases": "# Releases\n\n1.2.0 (2023) is the last release."
+  },
+  "provider": {
+    "name": "civicrecords",
+    "capability": "waiting-lists/entries",
+    "option": "authorities",
+    "credits_each": null,
+    "unbounded_charge": 37,
+    "summary": {
+      "provider": "civicrecords",
+      "capability": "waiting-lists/entries",
+      "description": "Published allotment waiting-list entries by authority."
+    },
+    "contract": "/library/government/civicrecords/waiting-lists/entries.md\n\nPublished allotment waiting-list entries by local authority, with joining year and outcome.\n\nOptions: authorities (required), a list of authority names. Coverage: 2015 to 2025, 212 authorities.\nReturns: every matching entry. There is no limit option.\nPrice: 1 credit per 25 matching entries. The number of matches is not known until the run finishes.",
+    "records": {}
+  }
+}

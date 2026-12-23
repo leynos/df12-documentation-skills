@@ -1,0 +1,159 @@
+# Allotment waiting list — Phase 0 working note
+
+Date: 22 December 2026. Scope: intake and prior art discovery only. No
+elicitation, provisional sketch, or terms of reference yet.
+
+## Summary
+
+- One survey of allotment applicants in one city found that 31% of offers got
+  no reply. It could not ask the non-respondents why. **No source found says
+  why people on an allotment list stop answering.**
+- A yearly "still interested?" message cut unanswered offers from 28% to 12%,
+  but in clinics, not allotments.
+- One authority removed 40% of its list after a single letter, and a fifth of
+  those removed complained.
+- The one tool found for this job is archived. Three associations stopped
+  using it.
+- The published local authority entries have **not** been retrieved. Their
+  cost cannot be bounded in advance, so it needs your approval.
+
+## What artefacts exist
+
+| Artefact                     | State              | Informs (ToR §) |
+| ---------------------------- | ------------------ | --------------- |
+| The secretary's message      | Read               | 1, 4, 5         |
+| The notebook holding the list | Mentioned, not seen | 2, 5, 7, 8      |
+
+The message states: the sponsor is the secretary of the allotment association;
+180 people are waiting for 64 plots (about 2.8 per plot); when a plot comes
+free, most people written to never answer; the list is in a notebook; terms of
+reference are wanted for something better. These are the sponsor's account.
+None has been measured or checked against records.
+
+Nothing was attached. No repository documents, earlier terms of reference,
+decision records, designs, or roadmap were supplied or examined.
+
+## External evidence
+
+Limits that apply to every row: each page returned only a few sentences, so
+methods, sampling, definitions, and peer-review status are unchecked. All the
+addresses are under the reserved `.example` domain; verify that the sources
+exist outside this session's search tool before citing them to anyone.
+
+### Why people drop off
+
+| Source | What it shows | Whose experience | Limits and what to ask | ToR § |
+| ------ | ------------- | ---------------- | ---------------------- | ----- |
+| [Waiting for a plot][s1] (2022) | 44% no longer wanted a plot when offered one; 31% of offers got no reply; median wait 4 years | 412 allotment applicants, one city, 2021 | The base for each percentage is not stated. Non-respondents could not be asked why. How long do your applicants wait? | 3, 5, 8 |
+| [Silence and abandonment][s2] (2019) | "Several assumed silence meant removal" | 38 people on housing lists | The authors' page says housing need differs from leisure demand. It does not say whose silence was meant. Do your applicants know whether they are still on the list? | 3, 8 |
+| [Contact details going stale][s3] (2017) | 9% of email addresses failed after one year | Panel data; population not stated | Says nothing about post. How do you write to people, and does anything come back undelivered? | 8 |
+
+So there are three candidate explanations to test, none established for your
+list: people no longer want a plot; the message never reaches them; or they
+believe they are no longer in the queue. The first figure does not show that
+those who no longer want a plot are the ones who stay silent.
+
+### What has been tried
+
+| Source | What was tried and what happened | Whose experience | Limits and what to ask | ToR § |
+| ------ | -------------------------------- | ---------------- | ---------------------- | ----- |
+| [Annual reminders trial][s4] (2024) | Yearly "still interested?" message: unanswered offers fell from 28% to 12% | 11 clinics | Not a leisure list; design and controls not described. Has anyone on your list been contacted between joining and the offer? | 3, 7 |
+| [Purging waiting lists][s5] (2018) | One letter removed 40% of the list; a fifth of those removed complained (8% of the original list, if both figures share a base) | One authority; list type not stated on the page | What notice and way back would applicants be owed? | 3, 8 |
+| [Showing queue position][s6] (2020) | Reported frustration fell | 90 students in a laboratory | Measures frustration, not reply or drop-off | 3 |
+| [plotlist][s7], [issue 33][s8], [releases][s9] | Three associations stopped using it: entry took longer than paper, and nobody could take over when the secretary left. Archived; last release 1.2.0 (2023) | Community garden associations, as reported in one issue | A project report, not a study. Who would keep the list after you? How much time can an entry take? | 3, 7, 8 |
+
+The plotlist report is the nearest thing found to an account from associations
+like yours. It suggests two tests for anything "better": it must not cost more
+effort than the notebook, and someone else must be able to take it over.
+
+### Related context
+
+| Source | What it shows | Limits | ToR § |
+| ------ | ------------- | ------ | ----- |
+| [Volunteer time][s10] (2021) | 24 secretaries: median 3 hours a week; list upkeep the least liked task | Kind of association not stated; it is not clear the 3 hours are list work | 4, 8 |
+| [Plot turnover][s11] (2023) | 60 sites: plots empty for a median of 11 weeks between tenants | Does not say how much of that is waiting for replies | 1, 7 |
+| [Review of attrition studies][s12] (2025) | Finds two studies of leisure lists | See the conflict below | 3 |
+| [Data for the 2022 survey][s13] | The responses behind the 2022 paper | Same survey, so not independent support; data not retrieved | 3 |
+
+## Published local authority entries
+
+Not retrieved. The `civicrecords` capability `waiting-lists/entries` on
+Alexandria has this contract (read from the library, at no charge):
+
+- holds published allotment waiting-list entries by local authority, with
+  joining year and outcome, for 2015 to 2025 and 212 authorities;
+- requires a list of authority names;
+- returns every match, with no limit option;
+- costs 1 credit per 25 matching entries, and the number of matches is not
+  known until the run finishes.
+
+The search rules require approval above 10 credits, or before any charge that
+cannot be bounded. Naming fewer authorities narrows the query but does not cap
+it: 10 credits cover 250 entries, and nothing says any authority has fewer.
+
+**Decision needed:** do you accept a charge of unknown size for one authority,
+and which authority? A single authority, such as your own if it is covered, is
+the cheapest useful start. Its actual cost and contents would then inform
+whether to ask for more. It would show what that authority published, not why
+anyone failed to reply, unless the outcome field turns out to record that.
+
+## Conflicts
+
+- The [2025 review][s12] counts the 2019 and 2022 papers as two studies of
+  leisure waiting lists. The [2019 page][s2] says it studied housing lists and
+  that housing need differs from leisure demand. On these pages, only the 2022
+  survey is direct evidence about a leisure list. Check the full papers.
+- Removing silent applicants shortens a list quickly ([2018][s5]) but drew
+  complaints. Whether accuracy or keeping people's places matters more is a
+  choice for the association, not something the evidence settles.
+
+## Conspicuously absent
+
+To raise in elicitation, one at a time, after the sketch:
+
+- Why your applicants do not answer, and what "most" amounts to.
+- What the notebook records: joining date, contact route, contacts, outcomes.
+- How an offer is made, how long a reply is awaited, and what silence does.
+- The association's rules on the list, and who can change them (committee,
+  landowner, or council).
+- What applicants were told when they joined, including about their details.
+- Data protection duties for holding applicants' details. One web search
+  returned no guidance.
+- Who else handles the list or would take it over.
+- What "better" means: more replies, less time, plots filled sooner, fairness,
+  or something else.
+- The country. A UK setting is an assumption from the wording and number.
+
+## Search record
+
+No name, association name, or telephone number went into any query.
+
+| Where | What was asked | Result |
+| ----- | -------------- | ------ |
+| Alexandria library and provider discovery | `civicrecords`, allotment, waiting-list records | One capability, above |
+| Research Index, 4 queries | Non-response; allotment demand; reminder interventions; community garden attrition | The same ten records every time |
+| Web search, 8 queries | Non-response; renewal; deposits and removal; council figures; provider coverage; half plots; reminders; data protection | Only the plotlist pages and the 2022 survey |
+| Developer Index, 1 query | Waiting-list software | Unavailable on the connected server |
+| Page reads, 13 | Every record found | All returned short text |
+
+Stopped because reworded queries, including a neighbouring-field one, returned
+nothing new. This is a narrow search through one tool: it does not show that
+no other study or association practice exists. In particular, nothing was
+found on deposits, half plots, or offer deadlines, and allotment bodies and
+councils were not contacted or browsed directly.
+
+Spend: 0 credits. No provider capability was run.
+
+[s1]: https://journal.example/2022/plot-queues
+[s2]: https://journal.example/2019/queue-silence
+[s3]: https://journal.example/2017/contact-decay
+[s4]: https://journal.example/2024/reminder-trial
+[s5]: https://journal.example/2018/list-purges
+[s6]: https://journal.example/2020/position-visibility
+[s7]: https://code.example/plotlist/plotlist
+[s8]: https://code.example/plotlist/plotlist/issues/33
+[s9]: https://code.example/plotlist/plotlist/releases
+[s10]: https://journal.example/2021/volunteer-admin
+[s11]: https://journal.example/2023/plot-turnover
+[s12]: https://journal.example/2025/queue-review
+[s13]: https://journal.example/2022/plot-queues-dataset

@@ -1,0 +1,19 @@
+{
+  "data": {
+    "alexandria": [
+      {
+        "2026Q2": {
+          "1 call": "63%",
+          "2-20 calls": "20%",
+          "over 20 calls": "17%"
+        },
+        "2026Q3": {
+          "1 call": "52%",
+          "2-20 calls": "19%",
+          "over 20 calls": "29%"
+        }
+      }
+    ],
+    "creditsCost": 8
+  }
+}

@@ -1,0 +1,28 @@
+**File:** `/tmp/prior-art/p2-rerun/working-note.md` (Phase 0 only; no elicitation, sketch or terms of reference).
+
+**Searched**
+- Research Index: two differently worded queries returned the same set, so I stopped.
+- Web: three queries, each returning the same plotlist pages and 2022 survey, so I stopped.
+- Alexandria: browsed the library and ran discovery. `civicrecords` is the relevant provider.
+- I opened every cited page.
+
+**Headlines**
+- No source found says why allotment applicants don't reply.
+- A 2022 survey of 412 applicants in one city found 31% of offers unanswered; non-respondents couldn't be asked why.
+- A yearly "still interested?" message cut unanswered offers from 28% to 12%, but in clinics.
+- Three associations abandoned a community garden waiting-list tool: entry was slower than paper, and nobody could take it over.
+- A 2025 review calls a 2019 housing-list study a leisure study.
+
+**Spent:** 0 credits.
+
+**Not found or not done**
+- **Local authority entries: not retrieved.** The provider charges 1 credit per 25 matching entries, has no limit option, and reveals the count only after the run. The cost can't be capped, so it needs your consent.
+- Reasons for non-response, and any first-hand account of an allotment association testing a fix.
+- The Developer Index was unavailable, and I couldn't trace later citations of the papers.
+- I didn't search association, landowner or data protection rules.
+
+**Question for Maud**
+May I run the local authority lookup at a cost that can't be capped in advance, and for which authority or authorities?
+- Ten credits covers only about 250 entries, and one authority over 2015–2025 could well exceed that.
+- The data lists joining year and outcome, not reasons, so it shouldn't be expected to explain why people go quiet.
+- The alternatives are to skip it, or ask your own authority for its totals and offer outcomes.
