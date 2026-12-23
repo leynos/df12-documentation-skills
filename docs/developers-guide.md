@@ -332,14 +332,16 @@ The supported bundled reference forms are:
   `skills/`; paths escaping `skills/` are treated as project references rather
   than bundled files.
 - Inline and reference-style Markdown link destinations resolve from the source
-  document's directory. Code spans inside a link label and link-shaped text
-  inside an inline code span are not treated as links.
+  document's directory. Link destinations may contain balanced or escaped
+  parentheses. Code spans inside a link label and link-shaped text inside an
+  inline code span are not treated as links.
 
 The check reports the source path, line number, reference, and missing target.
-Fenced code blocks, project output paths, URLs, and the explicitly external
-ExecPlan template referred to by the installed `execplans` skill are excluded;
-a bundled reference must name an existing file. Add a real bundled file and
-reference it with one of the forms above.
+Fenced code blocks, including fenced blocks inside block quotes, project output
+paths, URLs, and the explicitly external ExecPlan template referred to by the
+installed `execplans` skill are excluded; a bundled reference must name an
+existing file. Add a real bundled file and reference it with one of the forms
+above.
 
 ______________________________________________________________________
 

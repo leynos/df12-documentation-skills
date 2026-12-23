@@ -26,9 +26,8 @@ SKILLS_ROOT = ROOT / "skills"
 PROHIBITED_PREFIX = "/mnt/skills/"
 _BUNDLED_PREFIXES = ("references/", "assets/", "scripts/", "templates/")
 _FENCE = re.compile(r"^\s*(?P<fence>`{3,}|~{3,})(?P<rest>.*)$")
-_MARKDOWN_LINK = re.compile(
-    r"!?\[[^\]]*\]\((?P<destination><[^>\n]+>|[^)\s]+)(?:\s+[^)]*)?\)"
-)
+_BLOCKQUOTE_MARKER = re.compile(r" {0,3}> ?")
+_MARKDOWN_LINK_START = re.compile(r"!?\[[^\]]*\]\(")
 _REFERENCE_DEFINITION = re.compile(
     r"^\s{0,3}\[(?!\^)[^\]]+\]:\s*(?P<destination><[^>\n]+>|\S+)"
     r"""(?:\s+(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\((?:[^()\\\n]|\\.)*\)))?\s*$"""
@@ -57,30 +56,56 @@ def _is_bundled_reference(reference: str) -> bool:
     )
 
 
+def _strip_blockquotes(line: str, limit: int | None = None) -> tuple[str, int]:
+    """Return a line without leading blockquote markers and the depth."""
+    depth = 0
+    while limit is None or depth < limit:
+        match = _BLOCKQUOTE_MARKER.match(line)
+        if match is None:
+            break
+        line = line[match.end() :]
+        depth += 1
+    return line, depth
+
+
+def _fence_closes(candidate: str, fence_char: str, fence_length: int) -> bool:
+    """Return whether a candidate line closes the active fence."""
+    match = _FENCE.match(candidate)
+    if match is None:
+        return False
+    fence = match.group("fence")
+    rest = match.group("rest").strip()
+    return fence[0] == fence_char and len(fence) >= fence_length and not rest
+
+
+def _next_fence_state(
+    line: str,
+    fence: tuple[str, int, int],
+) -> tuple[str, int, int] | None:
+    """Return the fence state after a line inside an open fence."""
+    candidate, depth = _strip_blockquotes(line, fence[2])
+    if depth < fence[2]:
+        return None
+    if depth == fence[2] and _fence_closes(candidate, fence[0], fence[1]):
+        return None
+    return fence
+
+
 def _prose_lines(lines: list[str]) -> list[tuple[int, str]]:
     """Return non-fenced lines with their one-based line numbers."""
     prose: list[tuple[int, str]] = []
-    fence_char = ""
-    fence_length = 0
+    fence: tuple[str, int, int] | None = None
     for number, line in enumerate(lines, 1):
-        match = _FENCE.match(line)
-        if match is not None:
-            fence = match.group("fence")
-            if not fence_char:
-                fence_char = fence[0]
-                fence_length = len(fence)
-                continue
-            closes = (
-                fence[0] == fence_char
-                and len(fence) >= fence_length
-                and not match.group("rest").strip()
-            )
-            if closes:
-                fence_char = ""
-                fence_length = 0
-                continue
-        if not fence_char:
-            prose.append((number, line))
+        if fence is not None:
+            fence = _next_fence_state(line, fence)
+            continue
+        stripped, depth = _strip_blockquotes(line)
+        match = _FENCE.match(stripped)
+        if match is None:
+            prose.append((number, stripped))
+            continue
+        fence_text = match.group("fence")
+        fence = (fence_text[0], len(fence_text), depth)
     return prose
 
 
@@ -105,6 +130,119 @@ def _normalise_destination(destination: str) -> str:
     if destination.startswith("<") and destination.endswith(">"):
         destination = destination[1:-1]
     return _decode_markdown_destination(destination)
+
+
+def _find_angle_destination_end(line: str, start: int) -> int:
+    """Return the index of the closing > for an angle destination."""
+    position = start
+    while position < len(line):
+        char = line[position]
+        if char == "\\" and position + 1 < len(line):
+            position += 2
+            continue
+        if char == "<":
+            return -1
+        if char == ">":
+            return position
+        position += 1
+    return -1
+
+
+def _bare_destination_step(line: str, position: int, depth: int) -> tuple[int, int]:
+    """Return the next position and parenthesis depth within a destination."""
+    char = line[position]
+    if char == "\\" and position + 1 < len(line):
+        return position + 2, depth
+    if char.isspace() or ord(char) < 0x20:
+        return -1, depth
+    if char == "(":
+        return position + 1, depth + 1
+    if char == ")":
+        return (position + 1, depth - 1) if depth else (-1, depth)
+    return position + 1, depth
+
+
+def _find_bare_destination_end(line: str, start: int) -> int:
+    """Return the end of a balanced bare link destination, or -1."""
+    depth = 0
+    position = start
+    while position < len(line):
+        next_position, depth = _bare_destination_step(line, position, depth)
+        if next_position == -1:
+            return -1 if depth != 0 else position
+        position = next_position
+    return -1 if depth != 0 else position
+
+
+def _find_title_end(line: str, start: int) -> int:
+    """Return the end of a quoted or parenthesized link title, or -1."""
+    opener = line[start]
+    if opener not in {'"', "'", "("}:
+        return -1
+    closer = ")" if opener == "(" else opener
+    position = start + 1
+    while position < len(line):
+        char = line[position]
+        if char == "\\" and position + 1 < len(line):
+            position += 2
+            continue
+        if opener == "(" and char == "(":
+            return -1
+        if char == closer:
+            return position + 1
+        position += 1
+    return -1
+
+
+def _skip_whitespace(line: str, position: int) -> int:
+    """Return the next non-whitespace position in a line."""
+    while position < len(line) and line[position].isspace():
+        position += 1
+    return position
+
+
+def _parse_link_destination(line: str, start: int) -> tuple[str, int] | None:
+    """Return a link destination with the position after it, if valid."""
+    position = _skip_whitespace(line, start)
+    if position >= len(line):
+        return None
+    if line[position] == "<":
+        end = _find_angle_destination_end(line, position + 1)
+        if end == -1:
+            return None
+        return _normalise_destination(line[position : end + 1]), end + 1
+    end = _find_bare_destination_end(line, position)
+    if end <= position:
+        return None
+    return _normalise_destination(line[position:end]), end
+
+
+def _after_optional_title(line: str, start: int) -> int | None:
+    """Return the position after a closing parenthesis following a title."""
+    position = _skip_whitespace(line, start)
+    if position < len(line) and line[position] == ")":
+        return position + 1
+    if position == start or position >= len(line):
+        return None
+    end = _find_title_end(line, position)
+    if end == -1:
+        return None
+    position = _skip_whitespace(line, end)
+    if position < len(line) and line[position] == ")":
+        return position + 1
+    return None
+
+
+def _parse_markdown_link(line: str, start: int) -> tuple[str, int] | None:
+    """Return a decoded link destination and next position, if valid."""
+    parsed = _parse_link_destination(line, start)
+    if parsed is None:
+        return None
+    destination, position = parsed
+    end = _after_optional_title(line, position)
+    if end is None:
+        return None
+    return destination, end
 
 
 def _is_escaped(line: str, position: int) -> bool:
@@ -159,11 +297,14 @@ def _line_references(line: str) -> tuple[list[str], list[str]]:
                 inline.append(token)
             position = next_position
             continue
-        match = _MARKDOWN_LINK.match(line, position)
+        match = _MARKDOWN_LINK_START.match(line, position)
         if match is not None:
-            destinations.append(_normalise_destination(match.group("destination")))
-            position = match.end()
-            continue
+            parsed = _parse_markdown_link(line, match.end())
+            if parsed is not None:
+                destination, next_position = parsed
+                destinations.append(destination)
+                position = next_position
+                continue
         position += 1
     return destinations, inline
 
@@ -403,6 +544,31 @@ def test_a_missing_markdown_link_destination_is_reported(
     )
 
 
+def _add_parenthesised_target(skills_root: Path) -> None:
+    """Create a bundled guide whose name contains parentheses."""
+    _write(skills_root / "first-skill/references/guide(v2).md", "# Guide\n")
+
+
+def test_markdown_link_destinations_handle_parentheses(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """Balanced and escaped parentheses resolve to the named target."""
+    report = missing_report(
+        markdown=(
+            "See [balanced](references/guide(v2).md), "
+            "[escaped](references/guide\\(v2\\).md), "
+            "[missing](references/absent(v2).md), and "
+            "[missing escaped](references/absent\\(v2\\).md).\n"
+        ),
+        prepare=_add_parenthesised_target,
+    )
+
+    expected = _report_expected("references/absent(v2).md")
+    assert report == [expected, expected], (
+        "parenthesised link destinations were not resolved correctly"
+    )
+
+
 @pytest.mark.parametrize(
     ("markdown", "message"),
     [
@@ -566,6 +732,27 @@ def test_scanning_resumes_after_a_bare_closing_fence(
     assert report == [_report_expected("references/missing-after.md", line=8)], (
         "reference after the closing fence was not reported"
     )
+
+
+def test_quoted_fenced_examples_are_excluded(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """Fences inside block quotes are excluded and scanning resumes."""
+    report = missing_report(
+        markdown=(
+            "# First\n\n"
+            "> ```markdown\n"
+            "> Read `references/missing-quoted-example.md`.\n"
+            "> ```\n"
+            "> Read `references/missing-quoted-prose.md`.\n"
+            "Read `references/missing-after-quote.md`.\n"
+        ),
+    )
+
+    assert report == [
+        _report_expected("references/missing-quoted-prose.md", line=6),
+        _report_expected("references/missing-after-quote.md", line=7),
+    ], "quoted fenced example was not excluded or scanning did not resume"
 
 
 def test_a_prohibited_prefix_is_reported(tmp_path: Path) -> None:
