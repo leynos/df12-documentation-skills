@@ -1,10 +1,11 @@
 """Contract: bundled skill references resolve to shipped files.
 
 Skills ship guidance in Markdown beside their ``SKILL.md`` manifests. An inline
-``references/`` path is relative to the owning skill directory, while a
-``../`` path and every qualified Markdown link destination resolve from their
-source document. Companion-skill paths must stay inside ``skills/``. No skill
-may use the installation-specific ``/mnt/skills/`` prefix.
+``references/``, ``assets/``, ``scripts/`` or ``templates/`` path is relative
+to the owning skill directory, while a ``../`` path and every qualified
+Markdown link destination resolve from their source document. Companion-skill
+paths must stay inside ``skills/``. No skill may use the installation-specific
+``/mnt/skills/`` prefix.
 """
 
 from __future__ import annotations
@@ -19,10 +20,13 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS_ROOT = ROOT / "skills"
 PROHIBITED_PREFIX = "/mnt/skills/"
+_BUNDLED_PREFIXES = ("references/", "assets/", "scripts/", "templates/")
 _FENCE = re.compile(r"^\s*(?P<fence>`{3,}|~{3,})(?P<rest>.*)$")
-_INLINE_CODE = re.compile(r"`([^`\n]+)`")
 _MARKDOWN_LINK = re.compile(
     r"!?\[[^\]]*\]\((?P<destination><[^>\n]+>|[^)\s]+)(?:\s+[^)]*)?\)"
+)
+_REFERENCE_DEFINITION = re.compile(
+    r"^\s{0,3}\[[^\]]+\]:\s*(?P<destination><[^>\n]+>|\S+)"
 )
 _URL_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _MARKDOWN_ESCAPE_OR_ENTITY = re.compile(
@@ -42,7 +46,7 @@ def _is_bundled_reference(reference: str) -> bool:
     if _URL_SCHEME.match(reference):
         return False
     return (
-        reference.startswith(("references/", "../", "./"))
+        reference.startswith((*_BUNDLED_PREFIXES, "../", "./"))
         or reference == "SKILL.md"
         or reference.endswith("/SKILL.md")
     )
@@ -91,23 +95,39 @@ def _decode_markdown_destination(destination: str) -> str:
     return _MARKDOWN_ESCAPE_OR_ENTITY.sub(decode, destination)
 
 
+def _normalise_destination(destination: str) -> str:
+    """Return a destination without angle brackets and with Markdown decoded."""
+    if destination.startswith("<") and destination.endswith(">"):
+        destination = destination[1:-1]
+    return _decode_markdown_destination(destination)
+
+
 def _line_references(line: str) -> tuple[list[str], list[str]]:
     """Return Markdown link destinations and non-link inline code tokens."""
+    definition = _REFERENCE_DEFINITION.match(line)
+    if definition is not None:
+        destination = definition.group("destination")
+        return [_normalise_destination(destination)], []
     destinations: list[str] = []
-    prose_chars: list[str] = []
-    last = 0
-    for match in _MARKDOWN_LINK.finditer(line):
-        destination = match.group("destination")
-        if destination.startswith("<") and destination.endswith(">"):
-            destination = destination[1:-1]
-        destinations.append(_decode_markdown_destination(destination))
-        prose_chars.extend((
-            line[last : match.start()],
-            " " * len(match.group(0)),
-        ))
-        last = match.end()
-    prose_chars.append(line[last:])
-    inline = _INLINE_CODE.findall("".join(prose_chars))
+    inline: list[str] = []
+    position = 0
+    while position < len(line):
+        if line[position] == "`":
+            run_end = position
+            while run_end < len(line) and line[run_end] == "`":
+                run_end += 1
+            delimiter = line[position:run_end]
+            closing = line.find(delimiter, run_end)
+            if closing != -1:
+                inline.append(line[run_end:closing])
+                position = closing + len(delimiter)
+                continue
+        match = _MARKDOWN_LINK.match(line, position)
+        if match is not None:
+            destinations.append(_normalise_destination(match.group("destination")))
+            position = match.end()
+            continue
+        position += 1
     return destinations, inline
 
 
@@ -118,7 +138,7 @@ def _skill_root_for(source: Path, skills_root: Path) -> Path:
 
 def _inline_base(reference: str, source: Path, skill_root: Path) -> Path:
     """Return the base directory for an inline-code path reference."""
-    if reference.startswith("references/") or reference == "SKILL.md":
+    if reference.startswith(_BUNDLED_PREFIXES) or reference == "SKILL.md":
         return skill_root
     return source.parent
 
@@ -327,6 +347,54 @@ def test_markdown_link_labels_are_not_treated_as_paths(tmp_path: Path) -> None:
     assert _missing_bundled_problems(skills_root) == [], (
         "link label was treated as a separate path"
     )
+
+
+def test_inline_code_examples_are_not_treated_as_links(tmp_path: Path) -> None:
+    """Link-shaped text inside an inline code span is not a real link."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(
+        skill / "SKILL.md",
+        "Example: `[guide](references/absent.md)`.\n",
+    )
+
+    assert _missing_bundled_problems(skills_root) == [], (
+        "inline code example was treated as a Markdown link"
+    )
+
+
+def test_reference_style_link_destination_is_reported(tmp_path: Path) -> None:
+    """A qualified reference-style link definition is checked."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(
+        skill / "SKILL.md",
+        "See [the guide][guide].\n\n[guide]: references/absent.md\n",
+    )
+
+    assert _missing_bundled_problems(skills_root) == [
+        (
+            "first-skill/SKILL.md:3: references/absent.md resolves to missing "
+            "first-skill/references/absent.md"
+        )
+    ], "missing reference-style link destination was not reported"
+
+
+def test_a_missing_bundled_asset_reference_is_reported(tmp_path: Path) -> None:
+    """An explicitly bundled path outside references/ is checked."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(
+        skill / "SKILL.md",
+        "Read the bundled `assets/template.md`.\n",
+    )
+
+    assert _missing_bundled_problems(skills_root) == [
+        (
+            "first-skill/SKILL.md:1: assets/template.md resolves to missing "
+            "first-skill/assets/template.md"
+        )
+    ], "missing bundled asset reference was not reported"
 
 
 def test_markdown_links_resolve_from_their_source_document(tmp_path: Path) -> None:

@@ -322,18 +322,18 @@ uses to name bundled files. No skill may contain the installation-specific
 
 The supported bundled reference forms are:
 
-- Inline code that starts with `references/` resolves from the owning skill
-  directory, so `references/conventions.md` names a file beside that skill's
-  `SKILL.md`.
+- Inline code that starts with `references/`, `assets/`, `scripts/`, or
+  `templates/` resolves from the owning skill directory, so
+  `references/conventions.md` names a file beside that skill's `SKILL.md`.
 - Inline code `SKILL.md` resolves to the owning skill's manifest.
 - Inline code or a Markdown link destination that starts with `../` or `./`
   resolves from the source document's directory. A companion-skill reference
   such as `../roadmap-doc/references/conventions.md` must resolve inside
   `skills/`; paths escaping `skills/` are treated as project references rather
   than bundled files.
-- A Markdown link destination that starts with `references/` resolves from the
-  source document's directory. Code spans inside a link label are part of the
-  label and are not resolved as separate paths.
+- Inline and reference-style Markdown link destinations resolve from the source
+  document's directory. Code spans inside a link label and link-shaped text
+  inside an inline code span are not treated as links.
 
 The check reports the source path, line number, reference, and missing target.
 Fenced code blocks, project output paths, URLs, and the explicitly external
