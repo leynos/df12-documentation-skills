@@ -4,6 +4,8 @@ import re
 from pathlib import Path
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 ROOT = Path(__file__).resolve().parents[1]
 AUTHOR = "skills/roadmap-doc/SKILL.md"
@@ -284,3 +286,78 @@ def test_invalid_phase(
     )
     with pytest.raises(AssertionError, match=error):
         _check_phases("Unrelated reference to `G99`.\n" + broken)
+
+
+def _roadmap(goals: list[int], phases: list[list[int]]) -> str:
+    """Render generated citations in the three-phase Widgetron format."""
+    definitions = ", ".join(f"`G{goal}` (outcome)" for goal in goals)
+    sections = [f"The accepted Widgetron ToR defines {definitions}."]
+    for number, phase in enumerate(phases, start=1):
+        ids = ", ".join(f"G{goal}" for goal in phase)
+        sections.append(
+            f"## Phase {number}\nIdea: Compare results.\nGoals: {ids}.\n"
+            "Validation: Check outputs.\n"
+        )
+    return "\n".join(sections)
+
+
+@st.composite
+def _citations(draw: st.DrawFn) -> tuple[list[int], list[list[int]]]:
+    """Draw definitions and three independent lists of known references."""
+    goals = draw(st.lists(st.integers(1, 999), min_size=1, max_size=8, unique=True))
+    phase = st.lists(st.sampled_from(goals), min_size=1, max_size=5)
+    return goals, draw(st.lists(phase, min_size=3, max_size=3))
+
+
+@given(case=_citations(), index=st.integers(0, 2))
+def test_generated_references(
+    case: tuple[list[int], list[list[int]]], index: int
+) -> None:
+    """One dangling reference invalidates an otherwise resolvable roadmap."""
+    goals, phases = case
+    _check_phases(_roadmap(goals, phases))
+    phases[index] = [*phases[index], max(goals) + 1]
+    with pytest.raises(AssertionError, match="Undefined goal"):
+        _check_phases(_roadmap(goals, phases))
+
+
+@given(
+    case=_citations(),
+    index=st.integers(0, 2),
+    field=st.sampled_from(["Idea", "Goals", "Validation"]),
+    blank=st.one_of(st.none(), st.text(alphabet=" \t", max_size=10)),
+)
+def test_generated_missing_fields(
+    case: tuple[list[int], list[list[int]]], index: int, field: str, blank: str | None
+) -> None:
+    """Require the named field in each phase, even when other phases have it."""
+    sections = _roadmap(*case).split("\n## ")
+    replacement = "" if blank is None else f"{field}:{blank}"
+    sections[index + 1] = re.sub(
+        rf"^{field}:.*$", replacement, sections[index + 1], flags=re.MULTILINE
+    )
+    with pytest.raises(AssertionError, match=f"Missing or empty {field}"):
+        _check_phases("\n## ".join(sections))
+
+
+@given(
+    rule=st.sampled_from([
+        ("A ToR is mandatory before authoring.", "ToR prerequisite"),
+        ("Wait for an accepted ToR before grooming.", "ToR prerequisite"),
+        ("Inferred goals are accepted.", "Implicit approval"),
+        ("An inferred goal is accepted.", "Implicit approval"),
+    ]),
+    space=st.text(alphabet=" \t\n", min_size=1, max_size=6),
+    upper=st.booleans(),
+    position=st.integers(0, 2),
+)
+def test_generated_contradictions(
+    *, rule: tuple[str, str], space: str, upper: bool, position: int
+) -> None:
+    """Reject forbidden instructions regardless of case, wrapping or position."""
+    sentence, error = rule
+    prose = ["Read the brief.", "Preserve the source."]
+    words = sentence.upper() if upper else sentence.lower()
+    prose.insert(position, space.join(words.split()))
+    with pytest.raises(AssertionError, match=error):
+        _check_fallback(AUTHOR, " ".join(prose))
