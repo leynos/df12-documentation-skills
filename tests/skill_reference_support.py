@@ -1,4 +1,14 @@
-"""Shared fixtures and helpers for bundled-reference contract tests."""
+"""Shared fixtures and helpers for bundled-reference contract tests.
+
+``report_factory`` supplies the ``missing_report`` pytest fixture used by
+``tests/test_skill_bundled_references.py`` and
+``tests/test_skill_bundled_reference_blocks.py``. The helpers build a valid
+temporary skill tree and invoke ``missing_bundled_problems`` from
+``tests/skill_bundled_reference_scan.py`` to obtain diagnostics.
+``materialise_skill`` and ``write_text`` create fixture files,
+``report_expected`` and ``assert_missing`` check diagnostic text, and
+``remove_companion_notes`` prepares a missing companion reference.
+"""
 
 from __future__ import annotations
 
