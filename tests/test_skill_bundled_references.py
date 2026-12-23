@@ -14,8 +14,12 @@ import html
 import html.entities
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS_ROOT = ROOT / "skills"
@@ -126,6 +130,19 @@ def _find_closing_backticks(line: str, start: int, length: int) -> int:
     return -1
 
 
+def _code_span_at(line: str, position: int) -> tuple[str | None, int]:
+    """Return a code-span token and next position when a span opens here."""
+    if line[position] != "`" or _is_escaped(line, position):
+        return None, position
+    run_end = position
+    while run_end < len(line) and line[run_end] == "`":
+        run_end += 1
+    closing = _find_closing_backticks(line, run_end, run_end - position)
+    if closing == -1:
+        return None, run_end
+    return line[run_end:closing], closing + (run_end - position)
+
+
 def _line_references(line: str) -> tuple[list[str], list[str]]:
     """Return Markdown link destinations and non-link inline code tokens."""
     definition = _REFERENCE_DEFINITION.match(line)
@@ -136,16 +153,11 @@ def _line_references(line: str) -> tuple[list[str], list[str]]:
     inline: list[str] = []
     position = 0
     while position < len(line):
-        if line[position] == "`" and not _is_escaped(line, position):
-            run_end = position
-            while run_end < len(line) and line[run_end] == "`":
-                run_end += 1
-            closing = _find_closing_backticks(line, run_end, run_end - position)
-            if closing == -1:
-                position = run_end
-                continue
-            inline.append(line[run_end:closing])
-            position = closing + (run_end - position)
+        token, next_position = _code_span_at(line, position)
+        if next_position != position:
+            if token is not None:
+                inline.append(token)
+            position = next_position
             continue
         match = _MARKDOWN_LINK.match(line, position)
         if match is not None:
@@ -279,6 +291,37 @@ def _materialise_skill(skills_root: Path) -> Path:
     return skill
 
 
+def _missing_report(
+    tmp_path: Path,
+    *,
+    markdown: str | None = None,
+    prepare: Callable[[Path], None] | None = None,
+) -> list[str]:
+    """Return bundled-reference problems for a fixture skill tree."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    if prepare is not None:
+        prepare(skills_root)
+    if markdown is not None:
+        _write(skill / "SKILL.md", markdown)
+    return _missing_bundled_problems(skills_root)
+
+
+def _report_expected(report: str, line: int = 1) -> str:
+    """Return the expected diagnostic for one missing reference."""
+    missing = report if report.endswith(".md") else f"{report}.md"
+    return (
+        f"first-skill/SKILL.md:{line}: {report} resolves to missing "
+        f"first-skill/{missing}"
+    )
+
+
+def _remove_companion_notes(skills_root: Path) -> None:
+    """Remove the companion reference while keeping its manifest valid."""
+    _write(skills_root / "companion/SKILL.md", "# Companion\n")
+    (skills_root / "companion/references/notes.md").unlink()
+
+
 def test_no_skill_uses_the_installation_specific_prefix() -> None:
     """No shipped skill Markdown refers to the /mnt/skills/ prefix."""
     assert _prohibited_prefix_problems(SKILLS_ROOT) == [], (
@@ -308,27 +351,25 @@ def test_the_fixture_tree_satisfies_the_contract(tmp_path: Path) -> None:
 
 def test_a_missing_local_reference_is_reported(tmp_path: Path) -> None:
     """An inline references/ path that does not exist is reported."""
-    skills_root = tmp_path / "skills"
-    skill = _materialise_skill(skills_root)
-    _write(skill / "SKILL.md", "Read `references/absent.md`.\n")
+    report = _missing_report(
+        tmp_path,
+        markdown="Read `references/absent.md`.\n",
+    )
 
-    assert _missing_bundled_problems(skills_root) == [
-        (
-            "first-skill/SKILL.md:1: references/absent.md resolves to missing "
-            "first-skill/references/absent.md"
-        )
-    ], "missing local reference was not reported"
+    assert report == [_report_expected("references/absent.md")], (
+        "missing local reference was not reported"
+    )
 
 
 def test_a_missing_companion_skill_reference_is_reported(tmp_path: Path) -> None:
     """An inline ../ path into a companion skill must resolve inside skills/."""
-    skills_root = tmp_path / "skills"
-    skill = _materialise_skill(skills_root)
-    _write(skill / "SKILL.md", "Read `../companion/references/notes.md`.\n")
-    _write(skills_root / "companion/SKILL.md", "# Companion\n")
-    (skills_root / "companion/references/notes.md").unlink()
+    report = _missing_report(
+        tmp_path,
+        markdown="Read `../companion/references/notes.md`.\n",
+        prepare=_remove_companion_notes,
+    )
 
-    assert _missing_bundled_problems(skills_root) == [
+    assert report == [
         (
             "first-skill/SKILL.md:1: ../companion/references/notes.md resolves to "
             "missing companion/references/notes.md"
@@ -348,218 +389,171 @@ def test_a_missing_markdown_link_destination_is_reported(
     tmp_path: Path, markdown: str
 ) -> None:
     """A qualified Markdown link to a missing bundled file is reported."""
-    skills_root = tmp_path / "skills"
-    skill = _materialise_skill(skills_root)
-    _write(skill / "SKILL.md", markdown)
+    report = _missing_report(tmp_path, markdown=markdown)
 
-    assert _missing_bundled_problems(skills_root) == [
+    assert report == [_report_expected("references/absent.md")], (
+        "missing Markdown link destination was not reported"
+    )
+
+
+@pytest.mark.parametrize(
+    ("markdown", "message"),
+    [
         (
-            "first-skill/SKILL.md:1: references/absent.md resolves to missing "
-            "first-skill/references/absent.md"
-        )
-    ], "missing Markdown link destination was not reported"
-
-
-def test_markdown_link_labels_are_not_treated_as_paths(tmp_path: Path) -> None:
-    """Code spans inside link labels are not resolved as separate paths."""
-    skills_root = tmp_path / "skills"
-    skill = _materialise_skill(skills_root)
-    _write(
-        skill / "SKILL.md",
-        "Read [`references/absent-label.md`](../companion/references/notes.md).\n",
-    )
-
-    assert _missing_bundled_problems(skills_root) == [], (
-        "link label was treated as a separate path"
-    )
-
-
-def test_inline_code_examples_are_not_treated_as_links(tmp_path: Path) -> None:
-    """Link-shaped text inside an inline code span is not a real link."""
-    skills_root = tmp_path / "skills"
-    skill = _materialise_skill(skills_root)
-    _write(
-        skill / "SKILL.md",
-        "Example: `[guide](references/absent.md)`.\n",
-    )
-
-    assert _missing_bundled_problems(skills_root) == [], (
-        "inline code example was treated as a Markdown link"
-    )
-
-
-def test_an_escaped_backtick_does_not_open_a_code_span(tmp_path: Path) -> None:
-    """An escaped backtick leaves the following link in the reference scan."""
-    skills_root = tmp_path / "skills"
-    skill = _materialise_skill(skills_root)
-    _write(
-        skill / "SKILL.md",
-        "Example: \\` [guide](references/absent.md) and `literal`.\n",
-    )
-
-    assert _missing_bundled_problems(skills_root) == [
+            "Read [`references/absent-label.md`](../companion/references/notes.md).\n",
+            "link label was treated as a separate path",
+        ),
         (
-            "first-skill/SKILL.md:1: references/absent.md resolves to missing "
-            "first-skill/references/absent.md"
-        )
-    ], "link after an escaped backtick was not reported"
-
-
-def test_a_closing_backtick_run_must_match_the_opening_length(
-    tmp_path: Path,
+            "Example: `[guide](references/absent.md)`.\n",
+            "inline code example was treated as a Markdown link",
+        ),
+    ],
+    ids=["link-label", "inline-code-example"],
+)
+def test_excluded_markdown_constructs_do_not_report_missing(
+    tmp_path: Path, markdown: str, message: str
 ) -> None:
-    """A longer backtick run does not close a shorter code span."""
-    skills_root = tmp_path / "skills"
-    skill = _materialise_skill(skills_root)
-    _write(
-        skill / "SKILL.md",
-        "Example: ``code ``` sample`` [guide](references/absent.md) `tail`.\n",
-    )
+    """Labels and inline examples do not yield false positives."""
+    report = _missing_report(tmp_path, markdown=markdown)
 
-    assert _missing_bundled_problems(skills_root) == [
-        (
-            "first-skill/SKILL.md:1: references/absent.md resolves to missing "
-            "first-skill/references/absent.md"
-        )
-    ], "link after a mismatched backtick run was not reported"
+    assert report == [], message
 
 
-def test_reference_style_link_destination_is_reported(tmp_path: Path) -> None:
-    """A qualified reference-style link definition is checked."""
-    skills_root = tmp_path / "skills"
-    skill = _materialise_skill(skills_root)
-    _write(
-        skill / "SKILL.md",
-        "See [the guide][guide].\n\n[guide]: references/absent.md\n",
-    )
-
-    assert _missing_bundled_problems(skills_root) == [
-        (
-            "first-skill/SKILL.md:3: references/absent.md resolves to missing "
-            "first-skill/references/absent.md"
-        )
-    ], "missing reference-style link destination was not reported"
-
-
-def test_reference_like_prose_still_scans_inline_links(tmp_path: Path) -> None:
-    """Trailing prose makes a reference-like line a paragraph, not a definition."""
-    skills_root = tmp_path / "skills"
-    skill = _materialise_skill(skills_root)
-    _write(
-        skill / "SKILL.md",
-        "[note]: references/guide.md and [guide](references/absent.md).\n",
-    )
-
-    assert _missing_bundled_problems(skills_root) == [
-        (
-            "first-skill/SKILL.md:1: references/absent.md resolves to missing "
-            "first-skill/references/absent.md"
-        )
-    ], "inline link after reference-like prose was not reported"
-
-
-def test_reference_title_with_escaped_quote_is_checked(tmp_path: Path) -> None:
-    """A reference definition title may contain an escaped quote."""
-    skills_root = tmp_path / "skills"
-    skill = _materialise_skill(skills_root)
-    _write(
-        skill / "SKILL.md",
-        '[guide]: references/absent.md "a \\"quoted\\" title"\n',
-    )
-
-    assert _missing_bundled_problems(skills_root) == [
-        (
-            "first-skill/SKILL.md:1: references/absent.md resolves to missing "
-            "first-skill/references/absent.md"
-        )
-    ], "reference definition with escaped title quote was not reported"
-
-
-def test_footnote_content_is_scanned_for_references(tmp_path: Path) -> None:
-    """A footnote body is not mistaken for a reference definition."""
-    skills_root = tmp_path / "skills"
-    skill = _materialise_skill(skills_root)
-    _write(
-        skill / "SKILL.md",
-        "A note.[^1]\n\n[^1]: Read [guide](references/absent.md).\n",
-    )
-
-    assert _missing_bundled_problems(skills_root) == [
-        (
-            "first-skill/SKILL.md:3: references/absent.md resolves to missing "
-            "first-skill/references/absent.md"
-        )
-    ], "link inside a footnote was not reported"
-
-
-def test_a_missing_bundled_asset_reference_is_reported(tmp_path: Path) -> None:
-    """An explicitly bundled path outside references/ is checked."""
-    skills_root = tmp_path / "skills"
-    skill = _materialise_skill(skills_root)
-    _write(
-        skill / "SKILL.md",
-        "Read the bundled `assets/template.md`.\n",
-    )
-
-    assert _missing_bundled_problems(skills_root) == [
-        (
-            "first-skill/SKILL.md:1: assets/template.md resolves to missing "
-            "first-skill/assets/template.md"
-        )
-    ], "missing bundled asset reference was not reported"
-
-
-def test_markdown_links_resolve_from_their_source_document(tmp_path: Path) -> None:
-    """A Markdown link resolves from the document that contains it."""
-    skills_root = tmp_path / "skills"
-    _materialise_skill(skills_root)
-
-    assert _missing_bundled_problems(skills_root) == [], (
-        "valid Markdown link was reported as missing"
-    )
+def _add_decoded_targets(skills_root: Path) -> None:
+    """Create files named with literal ampersand and semicolon text."""
+    references = skills_root / "first-skill/references"
+    _write(references / "guide&notes.md", "# Notes\n")
+    _write(references / "guide&notit;.md", "# Literal\n")
 
 
 def test_markdown_destinations_decode_references_and_escapes(
     tmp_path: Path,
 ) -> None:
     """Markdown character references and escapes resolve to the named file."""
-    skills_root = tmp_path / "skills"
-    skill = _materialise_skill(skills_root)
-    _write(skill / "references/guide&notes.md", "# Notes\n")
-    _write(skill / "references/guide&notit;.md", "# Literal\n")
-    _write(
-        skill / "SKILL.md",
-        "Read [entity](<references/guide&amp;notes.md>), "
-        "[escaped](references/guide\\&notes.md), and "
-        "[literal](references/guide&notit;.md).\n",
+    report = _missing_report(
+        tmp_path,
+        markdown=(
+            "Read [entity](<references/guide&amp;notes.md>), "
+            "[escaped](references/guide\\&notes.md), and "
+            "[literal](references/guide&notit;.md).\n"
+        ),
+        prepare=_add_decoded_targets,
     )
 
-    assert _missing_bundled_problems(skills_root) == [], (
-        "decoded Markdown destination was reported as missing"
+    assert report == [], "decoded Markdown destination was reported as missing"
+
+
+def test_an_escaped_backtick_does_not_open_a_code_span(tmp_path: Path) -> None:
+    """An escaped backtick leaves the following link in the reference scan."""
+    report = _missing_report(
+        tmp_path,
+        markdown="Example: \\` [guide](references/absent.md) and `literal`.\n",
+    )
+
+    assert report == [_report_expected("references/absent.md")], (
+        "link after an escaped backtick was not reported"
+    )
+
+
+def test_a_closing_backtick_run_must_match_the_opening_length(
+    tmp_path: Path,
+) -> None:
+    """A longer backtick run does not close a shorter code span."""
+    report = _missing_report(
+        tmp_path,
+        markdown="Example: ``code ``` sample`` [guide](references/absent.md) `tail`.\n",
+    )
+
+    assert report == [_report_expected("references/absent.md")], (
+        "link after a mismatched backtick run was not reported"
+    )
+
+
+def test_reference_style_link_destination_is_reported(tmp_path: Path) -> None:
+    """A qualified reference-style link definition is checked."""
+    report = _missing_report(
+        tmp_path,
+        markdown="See [the guide][guide].\n\n[guide]: references/absent.md\n",
+    )
+
+    assert report == [_report_expected("references/absent.md", line=3)], (
+        "missing reference-style link destination was not reported"
+    )
+
+
+def test_reference_like_prose_still_scans_inline_links(tmp_path: Path) -> None:
+    """Trailing prose makes a reference-like line a paragraph, not a definition."""
+    report = _missing_report(
+        tmp_path,
+        markdown="[note]: references/guide.md and [guide](references/absent.md).\n",
+    )
+
+    assert report == [_report_expected("references/absent.md")], (
+        "inline link after reference-like prose was not reported"
+    )
+
+
+def test_reference_title_with_escaped_quote_is_checked(tmp_path: Path) -> None:
+    """A reference definition title may contain an escaped quote."""
+    report = _missing_report(
+        tmp_path,
+        markdown='[guide]: references/absent.md "a \\"quoted\\" title"\n',
+    )
+
+    assert report == [_report_expected("references/absent.md")], (
+        "reference definition with escaped title quote was not reported"
+    )
+
+
+def test_footnote_content_is_scanned_for_references(tmp_path: Path) -> None:
+    """A footnote body is not mistaken for a reference definition."""
+    report = _missing_report(
+        tmp_path,
+        markdown="A note.[^1]\n\n[^1]: Read [guide](references/absent.md).\n",
+    )
+
+    assert report == [_report_expected("references/absent.md", line=3)], (
+        "link inside a footnote was not reported"
+    )
+
+
+def test_a_missing_bundled_asset_reference_is_reported(tmp_path: Path) -> None:
+    """An explicitly bundled path outside references/ is checked."""
+    report = _missing_report(
+        tmp_path,
+        markdown="Read the bundled `assets/template.md`.\n",
+    )
+
+    assert report == [_report_expected("assets/template.md")], (
+        "missing bundled asset reference was not reported"
+    )
+
+
+def test_markdown_links_resolve_from_their_source_document(tmp_path: Path) -> None:
+    """A Markdown link resolves from the document that contains it."""
+    assert _missing_report(tmp_path) == [], (
+        "valid Markdown link was reported as missing"
     )
 
 
 def test_scanning_resumes_after_a_bare_closing_fence(tmp_path: Path) -> None:
     """A bare fence closes an example, while an info string stays content."""
-    skills_root = tmp_path / "skills"
-    skill = _materialise_skill(skills_root)
-    _write(
-        skill / "SKILL.md",
-        "# First\n\n"
-        "```markdown\n"
-        "Read `references/missing-example.md`.\n"
-        "```python\n"
-        "Read `references/missing-info-line-example.md`.\n"
-        "```\n"
-        "Read `references/missing-after.md`.\n",
+    report = _missing_report(
+        tmp_path,
+        markdown=(
+            "# First\n\n"
+            "```markdown\n"
+            "Read `references/missing-example.md`.\n"
+            "```python\n"
+            "Read `references/missing-info-line-example.md`.\n"
+            "```\n"
+            "Read `references/missing-after.md`.\n"
+        ),
     )
 
-    assert _missing_bundled_problems(skills_root) == [
-        (
-            "first-skill/SKILL.md:8: references/missing-after.md resolves to "
-            "missing first-skill/references/missing-after.md"
-        )
-    ], "reference after the closing fence was not reported"
+    assert report == [_report_expected("references/missing-after.md", line=8)], (
+        "reference after the closing fence was not reported"
+    )
 
 
 def test_a_prohibited_prefix_is_reported(tmp_path: Path) -> None:
