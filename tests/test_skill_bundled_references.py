@@ -67,7 +67,7 @@ def missing_report(tmp_path: Path) -> Callable[..., list[str]]:
 
 def _report_expected(report: str, line: int = 1) -> str:
     """Return the expected diagnostic for one missing reference."""
-    missing = report if report.endswith(".md") else f"{report}.md"
+    missing = report if Path(report).suffix else f"{report}.md"
     return (
         f"first-skill/SKILL.md:{line}: {report} resolves to missing "
         f"first-skill/{missing}"
@@ -223,6 +223,95 @@ def test_markdown_link_labels_handle_brackets_and_code(
     assert report == expected, "link label bracket handling was incorrect"
 
 
+def test_escaped_reference_definition_label_is_checked(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An escaped bracket inside a reference-definition label is supported."""
+    _assert_missing(
+        missing_report,
+        "[a \\] b]: references/absent.md\n",
+        _report_expected("references/absent.md"),
+        "escaped reference-definition label was not checked",
+    )
+
+
+def _add_percent_targets(skills_root: Path) -> None:
+    """Create files with decoded spaces and literal percent-encoded names."""
+    references = skills_root / "first-skill/references"
+    _write(references / "my guide.md", "# Guide\n")
+    _write(references / "hash#name.md", "# Hash\n")
+    _write(references / "literal%20name.md", "# Literal\n")
+
+
+def test_percent_encoded_markdown_paths_are_decoded(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """Markdown paths decode percent escapes; inline code paths remain literal."""
+    report = missing_report(
+        markdown=(
+            "See [space](references/my%20guide.md), "
+            "[hash](references/hash%23name.md), and "
+            "`references/literal%20name.md`.\n"
+        ),
+        prepare=_add_percent_targets,
+    )
+
+    assert report == [], "percent-encoded path decoding was incorrect"
+
+
+def test_missing_percent_encoded_markdown_path_is_reported(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A missing percent-encoded link reports its decoded target."""
+    report = missing_report(
+        markdown="See [space](references/absent%20file.md).\n",
+    )
+
+    assert report == [
+        (
+            "first-skill/SKILL.md:1: references/absent%20file.md resolves to "
+            "missing first-skill/references/absent file.md"
+        )
+    ], "decoded missing target was not reported"
+
+
+def test_missing_image_inside_link_label_is_reported(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An image destination nested inside a link label is checked."""
+    _assert_missing(
+        missing_report,
+        "[![Diagram](assets/absent.png)](references/guide.md)\n",
+        _report_expected("assets/absent.png"),
+        "nested image destination was not reported",
+    )
+
+
+def _replace_guide_with_manifest_fragments(skills_root: Path) -> None:
+    """Replace the guide with manifest links carrying fragments."""
+    _write(
+        skills_root / "first-skill/references/guide.md",
+        (
+            "Read [guide](SKILL.md#usage), [root](../SKILL.md#usage), "
+            "and `SKILL.md#usage`.\n"
+        ),
+    )
+
+
+def test_manifest_fragments_resolve_by_reference_kind(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """Fragments are stripped before classifying or resolving manifests."""
+    report = missing_report(prepare=_replace_guide_with_manifest_fragments)
+
+    assert report == [
+        (
+            "first-skill/references/guide.md:1: SKILL.md#usage resolves to "
+            "missing first-skill/references/SKILL.md"
+        )
+    ], "fragment-bearing manifest references resolved incorrectly"
+
+
 @pytest.mark.parametrize(
     ("markdown", "message"),
     [
@@ -234,13 +323,17 @@ def test_markdown_link_labels_handle_brackets_and_code(
             "Example: `[guide](references/absent.md)`.\n",
             "inline code example was treated as a Markdown link",
         ),
+        (
+            "Example: \\[guide](references/absent.md).\n",
+            "escaped opening bracket started a link",
+        ),
     ],
-    ids=["link-label", "inline-code-example"],
+    ids=["link-label", "inline-code-example", "escaped-opening-bracket"],
 )
 def test_excluded_markdown_constructs_do_not_report_missing(
     missing_report: Callable[..., list[str]], markdown: str, message: str
 ) -> None:
-    """Labels and inline examples do not yield false positives."""
+    """Labels, inline examples, and escaped brackets do not yield false positives."""
     report = missing_report(markdown=markdown)
 
     assert report == [], message
@@ -410,6 +503,102 @@ def test_blockquote_exit_closes_a_fenced_example(
         "> ```text\n> example\nRead `references/absent-after-quote-exit.md`.\n",
         _report_expected("references/absent-after-quote-exit.md", line=3),
         "line after block quote exit was not scanned",
+    )
+
+
+def test_backtick_in_backtick_fence_info_does_not_open_fence(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A backtick info string is a paragraph, not a backtick fence."""
+    _assert_missing(
+        missing_report,
+        (
+            "```example``` shows the syntax.\n"
+            "Read `references/absent-after-invalid-fence.md`.\n"
+        ),
+        _report_expected("references/absent-after-invalid-fence.md", line=2),
+        "invalid backtick fence hid a later reference",
+    )
+
+
+def test_tilde_fence_allows_backticks_in_info_string(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A tilde fence with a backtick in its info string remains a fence."""
+    _assert_missing(
+        missing_report,
+        (
+            "~~~example` info\n"
+            "Read `references/hidden-tilde.md`.\n"
+            "~~~\n"
+            "Read `references/absent-after-tilde.md`.\n"
+        ),
+        _report_expected("references/absent-after-tilde.md", line=4),
+        "tilde fence did not hide its fenced example",
+    )
+
+
+@pytest.mark.parametrize(
+    ("marker", "indent"),
+    [("-", "  "), ("1.", "   ")],
+    ids=["bullet-list", "ordered-list"],
+)
+def test_list_item_fences_are_excluded(
+    missing_report: Callable[..., list[str]],
+    marker: str,
+    indent: str,
+) -> None:
+    """Fences opened in list items are excluded and scanning resumes."""
+    _assert_missing(
+        missing_report,
+        (
+            f"{marker} ```markdown\n"
+            f"{indent}Read `references/inside-list-example.md`.\n"
+            f"{indent}```\n\n"
+            "Read `references/absent-after-list.md`.\n"
+        ),
+        _report_expected("references/absent-after-list.md", line=5),
+        "list-item fence did not hide its example or resume scanning",
+    )
+
+
+def test_list_item_end_closes_a_fenced_example(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An outdented line ends a list-item fence and is scanned."""
+    _assert_missing(
+        missing_report,
+        (
+            "- ```markdown\n"
+            "  Read `references/inside-unclosed-list.md`.\n"
+            "Read `references/absent-after-list-exit.md`.\n"
+        ),
+        _report_expected("references/absent-after-list-exit.md", line=3),
+        "line after a list-item exit was not scanned",
+    )
+
+
+def test_wrapped_link_label_is_scanned(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A link label wrapped onto a second line is parsed as one link."""
+    _assert_missing(
+        missing_report,
+        "See [the detailed\nguide](references/absent-wrapped.md).\n",
+        _report_expected("references/absent-wrapped.md", line=2),
+        "wrapped link destination was not reported",
+    )
+
+
+def test_wrapped_code_span_is_scanned(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A code span wrapped onto a second line is parsed as one span."""
+    _assert_missing(
+        missing_report,
+        "Example: `text\n` and `references/absent-wrapped-span.md`.\n",
+        _report_expected("references/absent-wrapped-span.md", line=2),
+        "wrapped code span reference was not reported",
     )
 
 

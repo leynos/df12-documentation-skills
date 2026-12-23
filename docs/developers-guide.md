@@ -318,7 +318,8 @@ ______________________________________________________________________
 
 `tests/test_skill_bundled_references.py` checks the paths that skill Markdown
 uses to name bundled files, using the scanner in
-`tests/skill_bundled_reference_scan.py`. No skill may contain the
+`tests/skill_bundled_reference_scan.py` and its Markdown parser in
+`tests/skill_markdown_references.py`. No skill may contain the
 installation-specific `/mnt/skills/` prefix.
 
 The supported bundled reference forms are:
@@ -335,15 +336,18 @@ The supported bundled reference forms are:
 - Inline and reference-style Markdown link destinations resolve from the source
   document's directory. Link destinations may contain balanced or escaped
   parentheses; link labels may contain escaped or nested brackets and code
-  spans. Code spans inside a link label and link-shaped text inside an inline
-  code span are not treated as links.
+  spans. Destinations are percent-decoded after their fragment is split, while
+  inline code paths remain literal; image destinations nested inside a link
+  label are checked too. Code spans inside a link label and link-shaped text
+  inside an inline code span are not treated as links.
 
-The check reports the source path, line number, reference, and missing target.
-Fenced code blocks, including fenced blocks inside block quotes, project output
-paths, URLs, and the explicitly external ExecPlan template referred to by the
-installed `execplans` skill are excluded; a bundled reference must name an
-existing file. Add a real bundled file and reference it with one of the forms
-above.
+The check joins consecutive prose lines into paragraphs, so wrapped links and
+code spans are parsed as one unit. It reports the source path, line number,
+reference, and missing target. Fenced code blocks, including fenced blocks
+inside block quotes or list items, project output paths, URLs, and the
+explicitly external ExecPlan template referred to by the installed `execplans`
+skill are excluded; a bundled reference must name an existing file. Add a real
+bundled file and reference it with one of the forms above.
 
 ______________________________________________________________________
 
