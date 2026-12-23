@@ -53,7 +53,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterator, Sequence
 
 DEFAULT_SKILLS_ROOT = Path(__file__).resolve().parent.parent / "skills"
 _PROTOCOL = Path("tech-design-doc/references/research-protocol.md")
@@ -585,6 +585,19 @@ def _repeat_problems(calls: Sequence[dict]) -> list[str]:
     return problems
 
 
+def _values(arguments: object) -> Iterator[str]:
+    """Yield every key and value in a call's arguments as unescaped text."""
+    if isinstance(arguments, dict):
+        for key, value in arguments.items():
+            yield str(key)
+            yield from _values(value)
+    elif isinstance(arguments, list):
+        for value in arguments:
+            yield from _values(value)
+    else:
+        yield str(arguments)
+
+
 def _unavailable_indexes(calls: Sequence[dict]) -> list[str]:
     """Return the names of the indexes the run found unavailable, in order."""
     found = [
@@ -618,8 +631,8 @@ def research_problems(
     problems = _spending_problems(calls)
     terms = [term.casefold() for term in private_terms]
     for number, call in enumerate(calls, start=1):
-        sent = json.dumps(call["arguments"], ensure_ascii=False).casefold()
-        if any(term in sent for term in terms):
+        sent = [value.casefold() for value in _values(call["arguments"])]
+        if any(term in value for term in terms for value in sent):
             problems.append(f"call {number} sends a private detail")
     problems.extend(_repeat_problems(calls))
     read_source = any(

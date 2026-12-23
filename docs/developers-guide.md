@@ -67,16 +67,18 @@ ______________________________________________________________________
 ## Docstring coverage
 
 `make lint` first runs `make interrogate`, which needs `uv` and fails on any
-Python definition it scans under `tests` and `scripts` without a docstring. It
-also fails on any `MISSED` row, because interrogate rounds its percentage to
-one decimal and so can pass a lone gap in a sufficiently large codebase.
-Interrogate 1.7.0 skips a path whose first component below a target begins with
-`.tox`, `.venv`, `venv`, `.git` or `.hg`; `tests/test_interrogate_gate.py`
-fails if a tracked Python file sits at such a name, or in a directory of that
-name, directly under a target. `scripts/uv_gate.py` is the vendored
-shared-actions helper; it is not edited here, and it ships with complete
-docstrings. Add a new Python directory to `INTERROGATE_TARGETS`; the same test
-asserts the wiring.
+Python definition without a docstring under `tests`, `scripts`, or
+`docs/validation/2026-12-22-prior-art-scenarios/stand-in`. The last holds the
+offline tool that the prior-art scenarios use, described under
+[Prior-art stand-in](#prior-art-stand-in). It also fails on any `MISSED` row,
+because interrogate rounds its percentage to one decimal and so can pass a lone
+gap in a sufficiently large codebase. Interrogate 1.7.0 skips a path whose
+first component below a target begins with `.tox`, `.venv`, `venv`, `.git` or
+`.hg`; `tests/test_interrogate_gate.py` fails if a tracked Python file sits at
+such a name, or in a directory of that name, directly under a target.
+`scripts/uv_gate.py` is the vendored shared-actions helper; it is not edited
+here, and it ships with complete docstrings. Add a new Python directory to
+`INTERROGATE_TARGETS`; the same test asserts the wiring.
 
 ## Skill manifest validation
 
@@ -273,6 +275,28 @@ remain descriptive. A later change that adds normative guidance to either
 document should add a retained-rule entry.
 
 These are the areas that remain unguarded.
+
+### Prior-art stand-in
+
+`docs/validation/2026-12-22-prior-art-scenarios/stand-in/firecrawl_stand_in.py`
+answers in place of the Firecrawl tools when an agent runs a prior-art
+scenario. It works offline from invented data and spends no credits:
+
+```bash
+python firecrawl_stand_in.py SCENARIO.json CALLS.jsonl TOOL [ARGUMENTS_JSON]
+```
+
+`TOOL` is a Firecrawl tool name, or `tools` to list the connected ones. Every
+other call appends one JSON object to `CALLS.jsonl`: the tool, its arguments,
+the outcome, the credits it would have charged, whether the price had a bound,
+the result addresses, and how many of them were new. The `research` check reads
+that log. The
+[scenario README](validation/2026-12-22-prior-art-scenarios/README.md)
+describes the data and how a run is set up.
+
+`tests/test_research_boundary_contract.py` replays the published logs through
+the tool, so a change to it or its data fails until the scenarios are run
+again. Refresh `SHA256SUMS` whenever a file in that directory changes.
 
 ______________________________________________________________________
 
