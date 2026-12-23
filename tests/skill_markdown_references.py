@@ -235,7 +235,7 @@ def references_in_block(text: str) -> list[MarkdownReference]:
     references.extend(
         MarkdownReference(
             reference=token,
-            path=token.split("#", 1)[0],
+            path=token,
             offset=offset,
             is_link=False,
         )

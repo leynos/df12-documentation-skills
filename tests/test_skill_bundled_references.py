@@ -290,6 +290,35 @@ def test_missing_percent_encoded_markdown_path_is_reported(
     ], "decoded missing target was not reported"
 
 
+def _add_hash_target(skills_root: Path) -> None:
+    """Create a bundled file whose name contains a hash."""
+    _write(skills_root / "first-skill/references/hash#name.md", "# Hash\n")
+
+
+def test_inline_path_with_hash_is_literal(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An inline path containing a hash resolves literally."""
+    report = missing_report(
+        markdown="Read `references/hash#name.md`.\n",
+        prepare=_add_hash_target,
+    )
+
+    assert report == [], "literal inline hash path was truncated"
+
+
+def test_missing_inline_path_with_hash_is_reported(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A missing inline path containing a hash reports the full literal path."""
+    _assert_missing(
+        missing_report,
+        "Read `references/absent#name.md`.\n",
+        _report_expected("references/absent#name.md"),
+        "missing literal inline hash path was not reported",
+    )
+
+
 def test_missing_image_inside_link_label_is_reported(
     missing_report: Callable[..., list[str]],
 ) -> None:

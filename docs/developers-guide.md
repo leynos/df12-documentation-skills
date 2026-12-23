@@ -339,10 +339,11 @@ The supported bundled reference forms are:
 - Inline and reference-style Markdown link destinations resolve from the source
   document's directory. Link destinations may contain balanced or escaped
   parentheses; link labels may contain escaped or nested brackets and code
-  spans. Destinations are percent-decoded after their fragment is split, while
-  inline code paths remain literal; image destinations nested inside a link
-  label are checked too. Code spans inside a link label and link-shaped text
-  inside an inline code span are not treated as links.
+  spans. Markdown link destinations are percent-decoded after their fragment is
+  split, while inline code paths remain literal, including any `#` character;
+  image destinations nested inside a link label are checked too. Code spans
+  inside a link label and link-shaped text inside an inline code span are not
+  treated as links.
 
 The check joins consecutive prose lines into paragraphs, so wrapped links and
 code spans are parsed as one unit, with code-span line breaks normalized to
