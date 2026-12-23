@@ -382,24 +382,22 @@ def test_guarded_ci_commands_refuse_staged_change_hidden_by_relative_diff() -> N
         )
 
 
-def test_guarded_ci_commands_refuse_change_with_external_diff_driver() -> None:
-    """A whitespace-ignoring textconv driver cannot hide a staged change."""
+def test_guarded_ci_commands_refuse_trusted_external_diff_driver() -> None:
+    """A trusted external diff command cannot report a staged change as equal."""
     with tempfile.TemporaryDirectory(prefix="ci-ext-diff-") as directory:
         root = Path(directory)
         repository = _create_repository(root)
-        driver = root / "trim-whitespace.sh"
-        driver.write_text(
-            "#!/bin/sh\nsed 's/[[:space:]]*$//' \"$1\"\n", encoding="utf-8"
-        )
+        driver = root / "equal-external-diff.sh"
+        driver.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         driver.chmod(0o755)
         (repository / ".gitattributes").write_text(
-            "tracked.txt diff=trimspace\n", encoding="utf-8"
+            "tracked.txt diff=equaldriver\n", encoding="utf-8"
         )
         _require_git(repository, "add", ".gitattributes")
         _require_git(repository, "commit", "-q", "-m", "Configure diff driver")
-        _require_git(repository, "config", "diff.trimspace.textconv", str(driver))
-        _require_git(repository, "config", "diff.trimspace.cachetextconv", "false")
-        (repository / "tracked.txt").write_text("original \n", encoding="utf-8")
+        _require_git(repository, "config", "diff.equaldriver.command", str(driver))
+        _require_git(repository, "config", "diff.equaldriver.trustExitCode", "true")
+        (repository / "tracked.txt").write_text("changed\n", encoding="utf-8")
         _require_git(repository, "add", "tracked.txt")
         message_directory = root / "messages"
         _write_message(message_directory, _FILE_BACKED_SUBJECT)
