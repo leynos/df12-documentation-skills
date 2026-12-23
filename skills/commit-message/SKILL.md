@@ -5,10 +5,9 @@ description: Prepare and create a Git commit when asked to commit changes or to 
 
 # Commit Message Creation
 
-Write commit messages to a temporary file and commit with `git commit -F`.
-Never use `git commit -m`, except for a fixed, single-line message on an empty
-commit that starts CI (see
-[Empty CI commit exception](#empty-ci-commit-exception)).
+Write commit messages to a temporary file and commit with `git commit -F`,
+except for the [Empty CI commit exception](#empty-ci-commit-exception). Never
+use `git commit -m` outside that exception.
 
 ## Workflow
 
@@ -50,7 +49,8 @@ cleanup_commit_message
 ## Message Format
 
 The commit message is a Markdown file with two parts: a summary line and an
-optional body separated by a blank line.
+optional body separated by a blank line. The single-line empty CI commit
+exception uses only the summary line.
 
 ### Summary Line
 
@@ -88,8 +88,9 @@ These are non-negotiable. Violating any of them means the message is wrong.
   commit described below. Multi-line messages are unreadable as shell
   arguments. The file-based workflow avoids quoting issues, supports proper
   formatting, and encourages thoughtful messages.
-- Always write to a `mktemp -d` directory.
-  This avoids polluting the working tree or repo root with scratch files.
+- Always write to a `mktemp -d` directory, except for the empty CI commit
+  exception, which writes no message file. This avoids polluting the working
+  tree or repo root with scratch files.
 - Use imperative mood in summary and body.
   This matches the convention established by Git itself (`Merge branch ...`,
   `Revert "..."`).
@@ -111,16 +112,18 @@ purpose:
 
 ```bash
 git diff --cached --quiet --ignore-submodules=none --no-relative &&
-  git commit --allow-empty -m 'Run CI for milestone'
+  git commit --allow-empty -m "Run CI for milestone"
 ```
 
-The message must be a fixed, single-line CI message of the form shown above. If
-a milestone name is substituted, keep the quoted text literal with single
-quotes so values such as `$HOME` or command substitutions are not expanded. If
-the name contains a single quote or safe quoting is uncertain, write the
-message with the file-backed temporary file and quoted heredoc from
-[Workflow](#workflow) and use this guarded commit command instead of
-`git commit -F`:
+The message must be a fixed, single-line CI message of the form shown above,
+matching the CI instruction's `git commit --allow-empty -m` command with a
+double-quoted `Run CI for <milestone>` message. If a milestone name is
+substituted, it must contain no `$`, backticks, backslashes, double quotes or
+other shell metacharacters; use single quotes instead when you need values such
+as `$HOME` or command substitutions to remain literal. If the name contains a
+single quote or safe quoting is uncertain, write the message with the
+file-backed temporary file and quoted heredoc from [Workflow](#workflow) and
+use this guarded commit command instead of `git commit -F`:
 
 ```bash
 git diff --cached --quiet --ignore-submodules=none --no-relative &&
