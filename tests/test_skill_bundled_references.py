@@ -9,6 +9,7 @@ may use the installation-specific ``/mnt/skills/`` prefix.
 
 from __future__ import annotations
 
+import html
 import re
 from pathlib import Path
 
@@ -17,12 +18,16 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS_ROOT = ROOT / "skills"
 PROHIBITED_PREFIX = "/mnt/skills/"
-_FENCE = re.compile(r"^\s*(?P<fence>`{3,}|~{3,})")
+_FENCE = re.compile(r"^\s*(?P<fence>`{3,}|~{3,})(?P<rest>.*)$")
 _INLINE_CODE = re.compile(r"`([^`\n]+)`")
 _MARKDOWN_LINK = re.compile(
     r"!?\[[^\]]*\]\((?P<destination><[^>\n]+>|[^)\s]+)(?:\s+[^)]*)?\)"
 )
 _URL_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+_MARKDOWN_ESCAPE_OR_ENTITY = re.compile(
+    r"""\\(?P<escaped>[!"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~])"""
+    r"|&(?P<entity>#x[0-9A-Fa-f]+|#[0-9]+|[A-Za-z][A-Za-z0-9]+);"
+)
 _EXTERNAL_REFERENCES = frozenset({
     (
         "tech-design-doc/references/architecture-contract.md",
@@ -55,13 +60,30 @@ def _prose_lines(lines: list[str]) -> list[tuple[int, str]]:
                 fence_char = fence[0]
                 fence_length = len(fence)
                 continue
-            if fence[0] == fence_char and len(fence) >= fence_length:
+            closes = (
+                fence[0] == fence_char
+                and len(fence) >= fence_length
+                and not match.group("rest").strip()
+            )
+            if closes:
                 fence_char = ""
                 fence_length = 0
                 continue
         if not fence_char:
             prose.append((number, line))
     return prose
+
+
+def _decode_markdown_destination(destination: str) -> str:
+    """Decode Markdown character references and escapes in a link destination."""
+
+    def decode(match: re.Match[str]) -> str:
+        """Return the decoded text for one escape or entity."""
+        if match.group("escaped") is not None:
+            return match.group("escaped")
+        return html.unescape(f"&{match.group('entity')};")
+
+    return _MARKDOWN_ESCAPE_OR_ENTITY.sub(decode, destination)
 
 
 def _line_references(line: str) -> tuple[list[str], list[str]]:
@@ -73,7 +95,7 @@ def _line_references(line: str) -> tuple[list[str], list[str]]:
         destination = match.group("destination")
         if destination.startswith("<") and destination.endswith(">"):
             destination = destination[1:-1]
-        destinations.append(destination)
+        destinations.append(_decode_markdown_destination(destination))
         prose_chars.extend((
             line[last : match.start()],
             " " * len(match.group(0)),
@@ -310,6 +332,47 @@ def test_markdown_links_resolve_from_their_source_document(tmp_path: Path) -> No
     assert _missing_bundled_problems(skills_root) == [], (
         "valid Markdown link was reported as missing"
     )
+
+
+def test_markdown_destinations_decode_references_and_escapes(
+    tmp_path: Path,
+) -> None:
+    """Markdown character references and escapes resolve to the named file."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(skill / "references/guide&notes.md", "# Notes\n")
+    _write(
+        skill / "SKILL.md",
+        "Read [entity](<references/guide&amp;notes.md>) and "
+        "[escaped](references/guide\\&notes.md).\n",
+    )
+
+    assert _missing_bundled_problems(skills_root) == [], (
+        "decoded Markdown destination was reported as missing"
+    )
+
+
+def test_scanning_resumes_after_a_bare_closing_fence(tmp_path: Path) -> None:
+    """A bare fence closes an example, while an info string stays content."""
+    skills_root = tmp_path / "skills"
+    skill = _materialise_skill(skills_root)
+    _write(
+        skill / "SKILL.md",
+        "# First\n\n"
+        "```markdown\n"
+        "Read `references/missing-example.md`.\n"
+        "```python\n"
+        "Read `references/missing-info-line-example.md`.\n"
+        "```\n"
+        "Read `references/missing-after.md`.\n",
+    )
+
+    assert _missing_bundled_problems(skills_root) == [
+        (
+            "first-skill/SKILL.md:8: references/missing-after.md resolves to "
+            "missing first-skill/references/missing-after.md"
+        )
+    ], "reference after the closing fence was not reported"
 
 
 def test_a_prohibited_prefix_is_reported(tmp_path: Path) -> None:
