@@ -241,4 +241,5 @@ def references_in_block(text: str) -> list[MarkdownReference]:
         )
         for token, offset in inline
     )
+    references.sort(key=lambda reference: reference.offset)
     return references

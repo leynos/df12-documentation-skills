@@ -10,8 +10,14 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, NamedTuple
 
+from skill_markdown_definitions import (
+    reference_definition_text,
+    single_line_definition,
+    wrapped_definition,
+)
 from skill_markdown_indentation import (
     _CODE_INDENT,
+    _LIST_ITEM,
     _column_width_at,
     _fence_closes,
     _fence_match,
@@ -27,18 +33,10 @@ from skill_markdown_indentation import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-_WRAPPED_DEFINITION_LINES = 3
 _BLOCKQUOTE_MARKER = re.compile(r" {0,3}> ?")
-_LIST_ITEM = re.compile(
-    r"^(?P<prefix>(?P<indent>[ \t]*)(?P<marker>[-+*]|\d{1,9}[.)])"
-    r"(?P<gap>[ \t]+))(?P<rest>.*)$"
-)
 _HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
+_SETEXT_UNDERLINE = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
 _THEMATIC_BREAK = re.compile(r"^ {0,3}(?P<char>[-*_])(?:[ \t]*(?P=char)){2,}[ \t]*$")
-_REFERENCE_DEFINITION = re.compile(
-    r"^\s{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:\s*(?P<destination><[^>\n]+>|\S+)"
-    r"""(?:\s+(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\((?:[^()\\\n]|\\.)*\)))?\s*$"""
-)
 
 
 def scan_prose_blocks(
@@ -68,12 +66,15 @@ def scan_prose_blocks(
             quote_depth = None
             index += 1
             continue
-        if block_lines and item.starts_list_item:
-            _flush_block(blocks, block_lines)
-            quote_depth = None
-        wrapped = None if block_lines else _wrapped_definition(items, index)
-        if wrapped is not None:
-            text, line_map, index = wrapped
+        quote_depth = _flush_at_boundary(
+            blocks,
+            block_lines,
+            item,
+            quote_depth,
+        )
+        definition = _definition_block(items, index, block_lines)
+        if definition is not None:
+            text, line_map, index = definition
             blocks.append((text, line_map))
             quote_depth = item.quote_depth
             continue
@@ -81,6 +82,35 @@ def scan_prose_blocks(
         index += 1
     _flush_block(blocks, block_lines)
     return blocks
+
+
+def _flush_at_boundary(
+    blocks: list[tuple[str, list[tuple[int, int]]]],
+    block_lines: list[tuple[int, str]],
+    item: _ProseLine,
+    quote_depth: int | None,
+) -> int | None:
+    """Flush prose when a list item or quote depth changes block."""
+    if block_lines and item.starts_list_item:
+        _flush_block(blocks, block_lines)
+        quote_depth = None
+    if quote_depth is not None and item.quote_depth != quote_depth:
+        _flush_block(blocks, block_lines)
+    return quote_depth
+
+
+def _definition_block(
+    items: Sequence[_ProseLine | None],
+    index: int,
+    block_lines: list[tuple[int, str]],
+) -> tuple[str, list[tuple[int, int]], int] | None:
+    """Return a standalone reference definition at a block start."""
+    if block_lines:
+        return None
+    definition = wrapped_definition(items, index)
+    if definition is not None:
+        return definition
+    return single_line_definition(items, index)
 
 
 class _Container(NamedTuple):
@@ -155,74 +185,6 @@ class _MatchContext(NamedTuple):
     column: int
 
 
-_DEFINITION_OPENER = re.compile(r"^\s{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:\s*$")
-
-
-def _wrapped_definition(
-    items: Sequence[_ProseLine | None],
-    index: int,
-) -> tuple[str, list[tuple[int, int]], int] | None:
-    """Return a wrapped reference definition starting at an item index."""
-    first = items[index]
-    if first is None or not _DEFINITION_OPENER.match(first.text):
-        return None
-    parts = [first.text]
-    line_map = [(0, first.number)]
-    offset = len(first.text) + 1
-    position = index + 1
-    while position < len(items) and len(parts) < _WRAPPED_DEFINITION_LINES:
-        following = _definition_continuation(items, position, first)
-        if following is None:
-            break
-        parts.append(following.text)
-        line_map.append((offset, following.number))
-        offset += len(following.text) + 1
-        joined = "\n".join(parts)
-        if _REFERENCE_DEFINITION.match(joined):
-            title = _definition_title(items, position + 1, first, joined)
-            if title is not None:
-                text, number = title
-                return (
-                    f"{joined}\n{text}",
-                    [*line_map, (offset, number)],
-                    position + 2,
-                )
-            return joined, line_map, position + 1
-        position += 1
-    return None
-
-
-def _definition_title(
-    items: Sequence[_ProseLine | None],
-    position: int,
-    first: _ProseLine,
-    joined: str,
-) -> tuple[str, int] | None:
-    """Return a title line completing a wrapped reference definition."""
-    title = _definition_continuation(items, position, first)
-    if title is None:
-        return None
-    if _REFERENCE_DEFINITION.match(f"{joined}\n{title.text}") is None:
-        return None
-    return title.text, title.number
-
-
-def _definition_continuation(
-    items: Sequence[_ProseLine | None],
-    position: int,
-    first: _ProseLine,
-) -> _ProseLine | None:
-    """Return a line that can continue a wrapped reference definition."""
-    if position >= len(items):
-        return None
-    following = items[position]
-    if following is None or not following.text.strip():
-        return None
-    if following.starts_list_item or following.quote_depth != first.quote_depth:
-        return None
-    return following
-
-
 def _append_prose_line(
     blocks: list[tuple[str, list[tuple[int, int]]]],
     block_lines: list[tuple[int, str]],
@@ -234,30 +196,23 @@ def _append_prose_line(
         _flush_block(blocks, block_lines)
     if block_lines and item.starts_list_item:
         _flush_block(blocks, block_lines)
-    definition = None if block_lines else _reference_definition_text(item.text)
-    if _HEADING.match(item.text) or _THEMATIC_BREAK.match(item.text):
+    if _starts_standalone_block(item.text, block_lines=block_lines):
         _flush_block(blocks, block_lines)
         blocks.append((item.text, [(0, item.number)]))
-        return item.quote_depth
-    if definition is not None:
-        _flush_block(blocks, block_lines)
-        blocks.append((definition, [(0, item.number)]))
         return item.quote_depth
     block_lines.append((item.number, item.text))
     return item.quote_depth
 
 
-def _reference_definition_text(text: str) -> str | None:
-    """Return a standalone reference definition, allowing a list marker."""
-    if _REFERENCE_DEFINITION.match(text):
-        return text
-    item = _LIST_ITEM.match(text)
-    if item is None:
-        return None
-    rest = item.group("rest")
-    if _REFERENCE_DEFINITION.match(rest):
-        return rest
-    return None
+def _starts_standalone_block(
+    text: str,
+    *,
+    block_lines: list[tuple[int, str]],
+) -> bool:
+    """Return whether a line forms its own block instead of prose."""
+    if _HEADING.match(text) or _THEMATIC_BREAK.match(text):
+        return True
+    return bool(block_lines) and _SETEXT_UNDERLINE.match(text) is not None
 
 
 def _is_lazy_paragraph_line(text: str) -> bool:
@@ -525,9 +480,14 @@ def _process_line(
             match.column,
         ),
     )
+    paragraph_continues = (
+        state.paragraph_active
+        and not opened.opened_container
+        and not opened.starts_list_item
+    )
     if _starts_indented_code(
         opened.text,
-        paragraph_active=opened.opened_container or state.paragraph_active,
+        paragraph_active=paragraph_continues,
     ):
         return _block_state(opened.containers, indented_code=True), None
     fence = _fence_match(opened.text)
@@ -541,7 +501,10 @@ def _process_line(
     )
     return _block_state(
         opened.containers,
-        paragraph_active=_opens_paragraph(opened.text),
+        paragraph_active=_opens_paragraph(
+            opened.text,
+            paragraph_active=paragraph_continues,
+        ),
     ), prose
 
 
@@ -603,13 +566,15 @@ def _starts_indented_code(text: str, *, paragraph_active: bool) -> bool:
     return _is_indented_code(text) and not paragraph_active
 
 
-def _opens_paragraph(text: str) -> bool:
+def _opens_paragraph(text: str, *, paragraph_active: bool) -> bool:
     """Return whether a nonblank line opens or continues a paragraph."""
     if not text.strip() or _HEADING.match(text):
         return False
     if _THEMATIC_BREAK.match(text):
         return False
-    return _reference_definition_text(text) is None
+    if paragraph_active:
+        return not _SETEXT_UNDERLINE.match(text)
+    return reference_definition_text(text) is None
 
 
 def _is_indented_code(text: str) -> bool:

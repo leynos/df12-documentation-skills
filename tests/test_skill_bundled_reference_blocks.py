@@ -588,3 +588,114 @@ def test_escaped_quote_in_link_title_is_checked(
         _report_expected("references/absent-title.md", line=1),
         "escaped quote in link title hid the destination",
     )
+
+
+@pytest.mark.parametrize(
+    ("markdown", "expected", "message"),
+    [
+        pytest.param(
+            "Read `references/absent-first.md` and [b](references/absent-second.md).\n",
+            [
+                (
+                    "first-skill/SKILL.md:1: references/absent-first.md resolves "
+                    "to missing first-skill/references/absent-first.md"
+                ),
+                (
+                    "first-skill/SKILL.md:1: references/absent-second.md resolves "
+                    "to missing first-skill/references/absent-second.md"
+                ),
+            ],
+            "references were not reported in source order",
+            id="source-order",
+        ),
+        pytest.param(
+            "Read `references/guide.md` and [g](references/absent-link.md).\n",
+            [
+                (
+                    "first-skill/SKILL.md:1: references/absent-link.md resolves "
+                    "to missing first-skill/references/absent-link.md"
+                ),
+            ],
+            "existing inline path was not skipped in source order",
+            id="existing-first",
+        ),
+    ],
+)
+def test_reference_diagnostics_follow_source_order(
+    missing_report: Callable[..., list[str]],
+    markdown: str,
+    expected: list[str],
+    message: str,
+) -> None:
+    """Diagnostics follow the order references appear in the source."""
+    assert missing_report(markdown=markdown) == expected, message
+
+
+def test_same_line_definition_consumes_following_title(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A title on the next line stays part of a same-line definition."""
+    report = missing_report(
+        markdown=(
+            "[guide]: references/guide.md\n"
+            '  "See `references/title-only.md`"\n'
+            "\n"
+            "Read [guide].\n"
+        ),
+    )
+
+    assert report == [], "title leaked from a same-line reference definition"
+
+
+def test_setext_heading_ends_a_paragraph(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A setext underline terminates the preceding heading paragraph."""
+    _assert_missing(
+        missing_report,
+        "Title `unfinished\n===\nRead `references/absent.md`.\n",
+        _report_expected("references/absent.md", line=3),
+        "setext heading did not end the preceding paragraph",
+    )
+
+
+def test_standalone_setext_like_line_stays_prose(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An underline without preceding heading text remains ordinary prose."""
+    _assert_missing(
+        missing_report,
+        "===\nRead `references/absent.md`.\n",
+        _report_expected("references/absent.md", line=2),
+        "standalone underline ended the paragraph",
+    )
+
+
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        "-     Read `references/example-list.md`.\n",
+        ">     Read `references/example-quote.md`.\n",
+    ],
+    ids=["list-item", "block-quote"],
+)
+def test_indented_code_can_start_a_new_container(
+    missing_report: Callable[..., list[str]],
+    markdown: str,
+) -> None:
+    """Indented code as the first block in a container is excluded."""
+    assert missing_report(markdown=markdown) == [], (
+        "indented code at container start was scanned as prose"
+    )
+
+
+def test_reference_like_line_cannot_interrupt_a_paragraph(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A reference-like line continues a paragraph rather than starting one."""
+    _assert_missing(
+        missing_report,
+        "Intro\n[guide]: references/guide.md\n    Read `references/absent.md`.\n",
+        _report_expected("references/absent.md", line=3),
+        "reference-like line interrupted a paragraph and hid a reference",
+    )
