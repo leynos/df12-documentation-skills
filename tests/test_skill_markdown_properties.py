@@ -44,7 +44,9 @@ def test_parse_markdown_link_accepts_balanced_destinations(destination: str) -> 
     line = f"({destination})"
     parsed = parse_markdown_link(line, 1)
 
-    assert parsed == (destination, len(line), 1)
+    assert parsed == (destination, len(line), 1), (
+        "balanced destination was not parsed through its closing parenthesis"
+    )
 
 
 @settings(max_examples=100, deadline=None)
@@ -59,7 +61,7 @@ def test_parse_markdown_link_rejects_unbalanced_destinations(
     """An unclosed parenthesis in a bare destination is rejected."""
     line = f"({left}({right})"
 
-    assert parse_markdown_link(line, 1) is None
+    assert parse_markdown_link(line, 1) is None, "unbalanced destination was accepted"
 
 
 @settings(max_examples=100, deadline=None)
@@ -73,14 +75,18 @@ def test_normalize_destination_decodes_backslash_escapes(text: str) -> None:
     """Backslash-escaped punctuation decodes back to the original text."""
     escaped = "".join("\\" + char for char in text)
 
-    assert normalize_destination(escaped) == text
+    assert normalize_destination(escaped) == text, (
+        "backslash-escaped punctuation did not decode to the original text"
+    )
 
 
 @settings(max_examples=100, deadline=None)
 @given(text=st.text(alphabet=_PLAIN_CHARS + " ", max_size=20))
 def test_normalize_destination_preserves_plain_text(text: str) -> None:
     """Text without angle brackets, escapes, or entities is unchanged."""
-    assert normalize_destination(text) == text
+    assert normalize_destination(text) == text, (
+        "plain destination text was changed by normalization"
+    )
 
 
 @settings(max_examples=100, deadline=None)
@@ -92,7 +98,9 @@ def test_column_width_at_matches_expanded_columns(prefix: str, start: int) -> No
     """Tab-stop width equals expansion from the starting physical column."""
     expected = len((" " * start + prefix).expandtabs(4)) - start
 
-    assert _column_width_at(prefix, start) == expected
+    assert _column_width_at(prefix, start) == expected, (
+        "tab-stop width did not match expanded columns"
+    )
 
 
 @settings(max_examples=100, deadline=None)
@@ -105,8 +113,10 @@ def test_normalize_leading_tabs_preserves_width(prefix: str, start: int) -> None
     normalized = _normalize_leading_tabs(prefix + "x", start)
     leading = normalized[: len(normalized) - 1]
 
-    assert "\t" not in leading
-    assert _column_width_at(leading, start) == _column_width_at(prefix, start)
+    assert "\t" not in leading, "leading tabs were not normalized to spaces"
+    assert _column_width_at(leading, start) == _column_width_at(prefix, start), (
+        "normalized indentation changed display width"
+    )
 
 
 @settings(max_examples=100, deadline=None)
@@ -126,8 +136,10 @@ def test_strip_columns_removes_at_most_requested_width(
     width = _column_width_at(prefix, base)
     expected = max(0, width - columns)
 
-    assert stripped.endswith("x")
-    assert _column_width_at(remaining, base + columns) == expected
+    assert stripped.endswith("x"), "stripping removed the trailing content"
+    assert _column_width_at(remaining, base + columns) == expected, (
+        "stripped indentation width was not the smaller of indent and request"
+    )
 
 
 @settings(max_examples=100, deadline=None)
@@ -145,9 +157,12 @@ def test_code_span_requires_equal_backtick_runs(
     opening: int,
     closing: int,
 ) -> None:
-    """A code span is recognised only when its backtick runs match."""
+    """A code span is recognized only when its backtick runs match."""
     text = "`" * opening + path + "`" * closing
     references = references_in_block(text)
 
     expected = [path] if opening == closing else []
-    assert [reference.path for reference in references] == expected
+    path_list = [reference.path for reference in references]
+    assert path_list == expected, (
+        "code span extraction did not require equal backtick runs"
+    )
