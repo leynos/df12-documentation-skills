@@ -723,3 +723,51 @@ def test_explicit_quoted_setext_underline_ends_heading(
         )
         == []
     ), "explicit setext heading did not hide indented code"
+
+
+def test_multiline_definition_title_keeps_missing_destination(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A multiline title is part of the definition, not prose."""
+    _assert_missing(
+        missing_report,
+        ('[guide]: references/absent.md "First line\nsecond line"\n\nRead [guide].\n'),
+        _report_expected("references/absent.md", line=1),
+        "multiline definition title hid the missing destination",
+    )
+
+
+def test_multiline_definition_title_path_is_not_scanned_as_prose(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A bundled path inside a multiline title is not a reference."""
+    assert (
+        missing_report(
+            markdown=(
+                '[guide]: references/guide.md "See `references/title-only.md`\n'
+                'second line"\n\n'
+                "Read [guide].\n"
+            ),
+        )
+        == []
+    ), "multiline title text leaked into prose"
+
+
+def test_definition_title_line_keeps_indented_code_excluded(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A title line ends the definition so indented code stays excluded."""
+    assert missing_report(
+        markdown=(
+            "[guide]: references/guide.md\n"
+            '  "Guide"\n'
+            "    Read `references/example.md`.\n"
+            "\n"
+            "Read `references/absent-after.md`.\n"
+        ),
+    ) == [
+        (
+            "first-skill/SKILL.md:5: references/absent-after.md resolves to "
+            "missing first-skill/references/absent-after.md"
+        )
+    ], "definition title line did not preserve indented code exclusion"

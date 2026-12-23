@@ -10,33 +10,55 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, NamedTuple
 
+from skill_markdown_containers import (
+    _HEADING,
+    _THEMATIC_BREAK,
+    _Container,
+    _LineMatch,
+    _match_containers,
+    _open_containers,
+    _OpenContext,
+    _OpenedLine,
+    _quote_depth,
+)
 from skill_markdown_definitions import (
+    advance_definition,
+    definition_at,
     reference_definition_text,
-    single_line_definition,
-    wrapped_definition,
 )
 from skill_markdown_indentation import (
     _CODE_INDENT,
-    _LIST_ITEM,
-    _column_width_at,
     _fence_closes,
     _fence_match,
     _leading_width,
-    _list_content_indent,
-    _list_item_content,
-    _marker_can_interrupt_paragraph,
-    _marker_is_blocked,
-    _normalize_leading_tabs,
-    _strip_columns,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-_BLOCKQUOTE_MARKER = re.compile(r" {0,3}> ?")
-_HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
+
+class _ProseLine(NamedTuple):
+    """A prose line with its physical line and block boundaries."""
+
+    number: int
+    text: str
+    quote_depth: int
+    starts_list_item: bool
+    lazy: bool = False
+    definition: bool = False
+
+
+class _BlockState(NamedTuple):
+    """Block-scan state carried between Markdown lines."""
+
+    containers: tuple[_Container, ...]
+    fence: tuple[str, int, tuple[_Container, ...]] | None
+    indented_code: bool
+    paragraph_active: bool
+    definition: str | None = None
+
+
 _SETEXT_UNDERLINE = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
-_THEMATIC_BREAK = re.compile(r"^ {0,3}(?P<char>[-*_])(?:[ \t]*(?P=char)){2,}[ \t]*$")
 
 
 def scan_prose_blocks(
@@ -72,7 +94,7 @@ def scan_prose_blocks(
             item,
             quote_depth,
         )
-        definition = _definition_block(items, index, block_lines)
+        definition = _definition_block(items, index) if item.definition else None
         if definition is not None:
             text, line_map, index = definition
             blocks.append((text, line_map))
@@ -102,89 +124,9 @@ def _flush_at_boundary(
 def _definition_block(
     items: Sequence[_ProseLine | None],
     index: int,
-    block_lines: list[tuple[int, str]],
 ) -> tuple[str, list[tuple[int, int]], int] | None:
-    """Return a standalone reference definition at a block start."""
-    if block_lines:
-        return None
-    definition = wrapped_definition(items, index)
-    if definition is not None:
-        return definition
-    return single_line_definition(items, index)
-
-
-class _Container(NamedTuple):
-    """An open block container and its indentation from its parent content."""
-
-    kind: str
-    column: int
-
-
-class _ProseLine(NamedTuple):
-    """A prose line with its physical line and block boundaries."""
-
-    number: int
-    text: str
-    quote_depth: int
-    starts_list_item: bool
-    lazy: bool = False
-
-
-class _BlockState(NamedTuple):
-    """Block-scan state carried between Markdown lines."""
-
-    containers: tuple[_Container, ...]
-    fence: tuple[str, int, tuple[_Container, ...]] | None
-    indented_code: bool
-    paragraph_active: bool
-
-
-class _LineMatch(NamedTuple):
-    """Result of matching a line against existing containers."""
-
-    containers: tuple[_Container, ...]
-    remaining: str
-    allow_any_marker: bool
-    column: int
-    lazy: bool = False
-
-
-class _OpenedLine(NamedTuple):
-    """Result of opening new containers on a line."""
-
-    text: str
-    containers: tuple[_Container, ...]
-    starts_list_item: bool
-    opened_container: bool
-    column: int
-
-
-class _OpenContext(NamedTuple):
-    """Container-opening context for one line."""
-
-    containers: tuple[_Container, ...]
-    paragraph_active: bool
-    allow_any_marker: bool
-    column: int
-
-
-class _QuoteMismatch(NamedTuple):
-    """Containers remaining when a quote marker does not match."""
-
-    matched: list[_Container]
-    remaining: tuple[_Container, ...]
-    text: str
-    column: int
-
-
-class _MatchContext(NamedTuple):
-    """State while matching one container against a line."""
-
-    container: _Container
-    matched: list[_Container]
-    remaining_containers: tuple[_Container, ...]
-    text: str
-    column: int
+    """Return a standalone reference definition at an item index."""
+    return definition_at(items, index)
 
 
 def _append_prose_line(
@@ -222,223 +164,6 @@ def _starts_standalone_block(
     if lazy:
         return False
     return bool(block_lines) and _SETEXT_UNDERLINE.match(text) is not None
-
-
-def _is_lazy_paragraph_line(text: str) -> bool:
-    """Return whether text can lazily continue a container paragraph."""
-    if not text.strip() or _HEADING.match(text):
-        return False
-    if _THEMATIC_BREAK.match(text):
-        return False
-    if _starts_paragraph_interrupting_list(text):
-        return False
-    return _BLOCKQUOTE_MARKER.match(text) is None and _fence_match(text) is None
-
-
-def _starts_paragraph_interrupting_list(text: str) -> bool:
-    """Return whether text opens a list that can interrupt a paragraph."""
-    item = _LIST_ITEM.match(text)
-    if item is None or _leading_width(text) >= _CODE_INDENT:
-        return False
-    return _marker_can_interrupt_paragraph(item.group("marker"))
-
-
-def _matching_containers(
-    text: str,
-    containers: tuple[_Container, ...],
-    *,
-    paragraph_active: bool,
-) -> _LineMatch:
-    """Return containers matching at the start of a line."""
-    matched: list[_Container] = []
-    remaining = _normalize_leading_tabs(text, 0)
-    base = 0
-    for index, container in enumerate(containers):
-        result = _match_container(
-            _MatchContext(
-                container,
-                matched,
-                containers[index:],
-                remaining,
-                base,
-            ),
-            paragraph_active=paragraph_active,
-        )
-        if isinstance(result, _LineMatch):
-            return result
-        remaining, base = result
-    return _LineMatch(
-        tuple(matched),
-        remaining,
-        allow_any_marker=False,
-        column=base,
-    )
-
-
-def _match_container(
-    context: _MatchContext,
-    *,
-    paragraph_active: bool,
-) -> tuple[str, int] | _LineMatch:
-    """Match one container and return new text and column or a result."""
-    container = context.container
-    remaining = context.text
-    base = context.column
-    if container.kind == "quote":
-        match = _BLOCKQUOTE_MARKER.match(remaining)
-        if match is None:
-            return _mismatched_quote(
-                _QuoteMismatch(
-                    context.matched,
-                    context.remaining_containers,
-                    remaining,
-                    base,
-                ),
-                paragraph_active=paragraph_active,
-            )
-        base += _column_width_at(match.group(), base)
-        context.matched.append(container)
-        return _normalize_leading_tabs(remaining[match.end() :], base), base
-    if not remaining.strip():
-        context.matched.append(container)
-        return remaining, base
-    if _leading_width(remaining) >= container.column:
-        remaining = _strip_columns(remaining, container.column, base)
-        base += container.column
-        context.matched.append(container)
-        return _normalize_leading_tabs(remaining, base), base
-    if _leading_width(remaining) < _CODE_INDENT and _LIST_ITEM.match(remaining):
-        return _LineMatch(
-            tuple(context.matched),
-            remaining,
-            allow_any_marker=True,
-            column=base,
-        )
-    lazy = paragraph_active and _is_lazy_paragraph_line(remaining)
-    if lazy:
-        context.matched.extend(context.remaining_containers)
-    return _LineMatch(
-        tuple(context.matched),
-        remaining,
-        allow_any_marker=False,
-        column=base,
-        lazy=lazy,
-    )
-
-
-def _mismatched_quote(
-    mismatch: _QuoteMismatch,
-    *,
-    paragraph_active: bool,
-) -> _LineMatch:
-    """Return state when a block quote marker is absent from a line."""
-    if paragraph_active and _is_lazy_paragraph_line(mismatch.text):
-        mismatch.matched.extend(mismatch.remaining)
-        return _LineMatch(
-            tuple(mismatch.matched),
-            mismatch.text,
-            allow_any_marker=False,
-            column=mismatch.column,
-            lazy=True,
-        )
-    return _LineMatch(
-        tuple(mismatch.matched),
-        mismatch.text,
-        allow_any_marker=False,
-        column=mismatch.column,
-    )
-
-
-def _match_containers(
-    text: str,
-    containers: tuple[_Container, ...],
-    *,
-    paragraph_active: bool,
-) -> _LineMatch:
-    """Return matching containers, remaining text and sibling allowance."""
-    return _matching_containers(
-        text,
-        containers,
-        paragraph_active=paragraph_active,
-    )
-
-
-def _open_list_item(
-    text: str,
-    *,
-    paragraph_active: bool,
-    allow_any_marker: bool,
-    base: int,
-) -> tuple[int, str] | None:
-    """Return content column and text when a new list item opens."""
-    if _leading_width(text) >= _CODE_INDENT or _THEMATIC_BREAK.match(text):
-        return None
-    item = _LIST_ITEM.match(text)
-    if item is None:
-        return None
-    marker = item.group("marker")
-    if _marker_is_blocked(
-        marker,
-        paragraph_active=paragraph_active,
-        allow_any_marker=allow_any_marker,
-    ):
-        return None
-    return _list_content_indent(item, base), _list_item_content(item, base)
-
-
-def _open_containers(
-    text: str,
-    context: _OpenContext,
-) -> _OpenedLine:
-    """Open block quote and list containers at the start of a line."""
-    opened = list(context.containers)
-    remaining = _normalize_leading_tabs(text, context.column)
-    base = context.column
-    starts_list_item = False
-    opened_any = False
-    while True:
-        quote = _BLOCKQUOTE_MARKER.match(remaining)
-        if quote is not None:
-            base += _column_width_at(quote.group(), base)
-            remaining = _normalize_leading_tabs(remaining[quote.end() :], base)
-            opened.append(_Container("quote", 0))
-            opened_any = True
-            context = context._replace(
-                paragraph_active=False,
-                allow_any_marker=False,
-                column=base,
-            )
-            continue
-        item = _open_list_item(
-            remaining,
-            paragraph_active=context.paragraph_active,
-            allow_any_marker=context.allow_any_marker,
-            base=base,
-        )
-        if item is None:
-            break
-        next_column, remaining = item
-        opened.append(_Container("list", next_column - base))
-        base = next_column
-        starts_list_item = True
-        opened_any = True
-        context = context._replace(
-            paragraph_active=False,
-            allow_any_marker=False,
-            column=base,
-        )
-    return _OpenedLine(
-        remaining,
-        tuple(opened),
-        starts_list_item,
-        opened_any,
-        base,
-    )
-
-
-def _quote_depth(containers: tuple[_Container, ...]) -> int:
-    """Return the number of block quote containers in a stack."""
-    return sum(1 for container in containers if container.kind == "quote")
 
 
 def _fence_step(
@@ -498,26 +223,39 @@ def _process_line(
             match.column,
         ),
     )
-    paragraph_continues = (
-        state.paragraph_active
-        and not opened.opened_container
-        and not opened.starts_list_item
-    )
-    if _starts_indented_code(
-        opened.text,
-        paragraph_active=paragraph_continues,
-    ):
+    return _opened_state(number, opened, match, state)
+
+
+def _opened_state(
+    number: int,
+    opened: _OpenedLine,
+    match: _LineMatch,
+    state: _BlockState,
+) -> tuple[_BlockState, _ProseLine | None]:
+    """Return block state and prose line for an opened line."""
+    carried, paragraph_continues, is_definition = _carry_definition(state, opened)
+    if is_definition:
+        return _definition_state(opened.containers, carried), _prose_line(
+            number,
+            opened,
+            match,
+            definition=True,
+        )
+    if _starts_indented_code(opened.text, paragraph_active=paragraph_continues):
         return _block_state(opened.containers, indented_code=True), None
     fence = _fence_match(opened.text)
     if fence is not None:
         return _fence_state(opened.containers, fence), None
-    prose = _ProseLine(
-        number,
-        opened.text,
-        _quote_depth(opened.containers),
-        opened.starts_list_item,
-        match.lazy,
-    )
+    if not paragraph_continues:
+        carried, _ = advance_definition(None, opened.text)
+        if carried is not None:
+            return _definition_state(opened.containers, carried), _prose_line(
+                number,
+                opened,
+                match,
+                definition=True,
+            )
+    prose = _prose_line(number, opened, match)
     return _block_state(
         opened.containers,
         paragraph_active=_opens_paragraph(
@@ -526,6 +264,56 @@ def _process_line(
             lazy=match.lazy,
         ),
     ), prose
+
+
+def _carry_definition(
+    state: _BlockState,
+    opened: _OpenedLine,
+) -> tuple[str | None, bool, bool]:
+    """Return carried definition text, paragraph continuation and line role."""
+    paragraph_continues = (
+        state.paragraph_active
+        and not opened.opened_container
+        and not opened.starts_list_item
+    )
+    if state.definition is None or opened.opened_container:
+        return None, paragraph_continues, False
+    carried, consumed = advance_definition(state.definition, opened.text)
+    if consumed:
+        return carried, False, True
+    return None, False, False
+
+
+def _definition_state(
+    containers: tuple[_Container, ...],
+    definition: str | None,
+) -> _BlockState:
+    """Return block state for a reference-definition line."""
+    return _BlockState(
+        containers=containers,
+        fence=None,
+        indented_code=False,
+        paragraph_active=False,
+        definition=definition,
+    )
+
+
+def _prose_line(
+    number: int,
+    opened: _OpenedLine,
+    match: _LineMatch,
+    *,
+    definition: bool = False,
+) -> _ProseLine:
+    """Return a prose line for an opened line."""
+    return _ProseLine(
+        number,
+        opened.text,
+        _quote_depth(opened.containers),
+        opened.starts_list_item,
+        match.lazy,
+        definition,
+    )
 
 
 def _block_state(

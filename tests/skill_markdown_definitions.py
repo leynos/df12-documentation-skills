@@ -12,12 +12,19 @@ if TYPE_CHECKING:
 
     from skill_markdown_block_scan import _ProseLine
 
-_WRAPPED_DEFINITION_LINES = 3
-_REFERENCE_DEFINITION = re.compile(
-    r"^\s{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:\s*(?P<destination><[^>\n]+>|\S+)"
-    r"""(?:\s+(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\((?:[^()\\\n]|\\.)*\)))?\s*$"""
+_MAX_DEFINITION_LINES = 8
+_DEFINITION_HEAD = re.compile(
+    r"^\s{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:\s*"
+    r"(?P<destination><[^>\n]+>|\S+)(?P<rest>.*)$",
+    re.DOTALL,
 )
 _DEFINITION_OPENER = re.compile(r"^\s{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:\s*$")
+_TITLE_OPENERS = {'"': '"', "'": "'", "(": ")"}
+_TITLE_CLOSERS = frozenset(_TITLE_OPENERS.values())
+_COMPLETE = "complete"
+_COMPLETE_NO_TITLE = "complete-no-title"
+_PARTIAL = "partial"
+_INVALID = "invalid"
 
 
 def reference_definition_text(text: str) -> str | None:
@@ -34,22 +41,36 @@ def reference_definition_text(text: str) -> str | None:
         The definition text, stripped of any leading list marker, or ``None``
         when the line is not a standalone reference definition.
     """
-    if _REFERENCE_DEFINITION.match(text):
-        return text
-    item = _LIST_ITEM.match(text)
-    if item is None:
-        return None
-    rest = item.group("rest")
-    if _REFERENCE_DEFINITION.match(rest):
-        return rest
+    candidate = _strip_list_marker(text)
+    state, _ = _definition_status(candidate)
+    if state == _COMPLETE:
+        return candidate
     return None
 
 
-def wrapped_definition(
+def is_complete_definition(text: str) -> bool:
+    """Return whether text is a complete reference definition.
+
+    Parameters
+    ----------
+    text : str
+        Candidate definition text, possibly joined across lines.
+
+    Returns
+    -------
+    bool
+        ``True`` when the text is a complete definition with a destination
+        and an optional title, and ``False`` otherwise.
+    """
+    state, _ = _definition_status(text)
+    return state in {_COMPLETE, _COMPLETE_NO_TITLE}
+
+
+def definition_at(
     items: Sequence[_ProseLine | None],
     index: int,
 ) -> tuple[str, list[tuple[int, int]], int] | None:
-    """Return a wrapped reference definition starting at an item index.
+    """Return a reference definition starting at an item index.
 
     Parameters
     ----------
@@ -57,93 +78,162 @@ def wrapped_definition(
         Scanned lines, where ``None`` marks excluded content. ``index`` must
         be a valid index into this sequence.
     index : int
-        Index of the candidate definition opener.
+        Index of the candidate definition's first line.
 
     Returns
     -------
     tuple[str, list[tuple[int, int]], int] | None
         Joined definition text, offset-to-physical-line map, and the index of
-        the first line after the definition and any title line, or ``None``
-        when no wrapped definition starts at ``index``.
-    """
-    first = items[index]
-    if first is None or not _DEFINITION_OPENER.match(first.text):
-        return None
-    parts = [first.text]
-    line_map = [(0, first.number)]
-    offset = len(first.text) + 1
-    position = index + 1
-    while position < len(items) and len(parts) < _WRAPPED_DEFINITION_LINES:
-        following = _definition_continuation(items, position, first)
-        if following is None:
-            break
-        parts.append(following.text)
-        line_map.append((offset, following.number))
-        offset += len(following.text) + 1
-        joined = "\n".join(parts)
-        if _REFERENCE_DEFINITION.match(joined):
-            title = _definition_title(items, position + 1, first, joined)
-            if title is not None:
-                text, number = title
-                return (
-                    f"{joined}\n{text}",
-                    [*line_map, (offset, number)],
-                    position + 2,
-                )
-            return joined, line_map, position + 1
-        position += 1
-    return None
-
-
-def single_line_definition(
-    items: Sequence[_ProseLine | None],
-    index: int,
-) -> tuple[str, list[tuple[int, int]], int] | None:
-    """Return a reference definition whose destination is on its first line.
-
-    Parameters
-    ----------
-    items : Sequence[_ProseLine | None]
-        Scanned lines, where ``None`` marks excluded content. ``index`` must
-        be a valid index into this sequence.
-    index : int
-        Index of the candidate definition line.
-
-    Returns
-    -------
-    tuple[str, list[tuple[int, int]], int] | None
-        Definition text, offset-to-physical-line map, and the index of the
-        first line after the definition and any following title line, or
-        ``None`` when the line is not a reference definition.
+        the first line after the definition, including any continuation or
+        title lines, or ``None`` when no definition starts at ``index``.
     """
     first = items[index]
     if first is None:
         return None
-    text = reference_definition_text(first.text)
-    if text is None:
+    start = _strip_list_marker(first.text)
+    state, _ = _definition_status(start)
+    if state == _INVALID:
         return None
-    line_map = [(0, first.number)]
-    title = _definition_title(items, index + 1, first, text)
-    if title is None:
-        return text, line_map, index + 1
-    title_text, number = title
-    line_map.append((len(text) + 1, number))
-    return f"{text}\n{title_text}", line_map, index + 2
+    return _collect_definition(items, index, first, start)
 
 
-def _definition_title(
+def _collect_definition(
     items: Sequence[_ProseLine | None],
-    position: int,
+    index: int,
     first: _ProseLine,
-    joined: str,
-) -> tuple[str, int] | None:
-    """Return a title line completing a reference definition."""
-    title = _definition_continuation(items, position, first)
-    if title is None:
-        return None
-    if _REFERENCE_DEFINITION.match(f"{joined}\n{title.text}") is None:
-        return None
-    return title.text, title.number
+    start: str,
+) -> tuple[str, list[tuple[int, int]], int] | None:
+    """Collect continuation lines for a reference definition."""
+    parts = [start]
+    line_map = [(0, first.number)]
+    offset = len(start) + 1
+    position = index + 1
+    while len(parts) < _MAX_DEFINITION_LINES:
+        joined = "\n".join(parts)
+        state, _ = _definition_status(joined)
+        if state == _COMPLETE:
+            return joined, line_map, position
+        following = _definition_continuation(items, position, first)
+        if following is None:
+            break
+        if state == _COMPLETE_NO_TITLE and not _starts_title(following.text):
+            break
+        parts.append(following.text)
+        line_map.append((offset, following.number))
+        offset += len(following.text) + 1
+        position += 1
+    joined = "\n".join(parts)
+    state, _ = _definition_status(joined)
+    if state in {_COMPLETE, _COMPLETE_NO_TITLE}:
+        return joined, line_map, position
+    return None
+
+
+def advance_definition(
+    previous: str | None,
+    text: str,
+) -> tuple[str | None, bool]:
+    """Advance a reference definition across one physical line.
+
+    Parameters
+    ----------
+    previous : str | None
+        Accumulated definition text from earlier lines, or ``None`` when no
+        definition is open.
+    text : str
+        Content of the current line after container markers are removed.
+
+    Returns
+    -------
+    tuple[str | None, bool]
+        The accumulated definition text to carry forward, and whether the
+        line belongs to a reference definition. A completed definition with a
+        title returns ``(None, True)`` so the next line starts a new block.
+    """
+    if not text.strip():
+        return None, False
+    candidate = text if previous is None else f"{previous}\n{text}"
+    state, _ = _definition_status(candidate)
+    if state == _COMPLETE:
+        return None, True
+    if state == _COMPLETE_NO_TITLE:
+        return candidate, True
+    if state == _PARTIAL and previous is not None:
+        return candidate, True
+    if previous is None and _starts_definition(candidate):
+        return candidate, True
+    return None, False
+
+
+def _starts_definition(text: str) -> bool:
+    """Return whether text can begin a reference definition."""
+    return (
+        _DEFINITION_OPENER.match(text) is not None
+        or _DEFINITION_HEAD.match(text) is not None
+    )
+
+
+def _starts_title(text: str) -> bool:
+    """Return whether a line begins a reference-definition title."""
+    return text.lstrip()[:1] in _TITLE_OPENERS
+
+
+def _strip_list_marker(text: str) -> str:
+    """Return text without a leading list marker when present."""
+    item = _LIST_ITEM.match(text)
+    if item is None:
+        return text
+    return item.group("rest")
+
+
+def _definition_status(text: str) -> tuple[str, int]:
+    """Return the definition state and title offset for accumulated text."""
+    if _DEFINITION_OPENER.match(text):
+        return _PARTIAL, -1
+    head = _DEFINITION_HEAD.match(text)
+    if head is None:
+        return _INVALID, -1
+    rest = head.group("rest")
+    if not rest.strip():
+        return _COMPLETE_NO_TITLE, -1
+    if not rest[:1].isspace() or not _starts_title(rest):
+        return _INVALID, -1
+    title_offset = len(head.group("destination"))
+    state = _title_status(rest.lstrip())
+    if state == _INVALID:
+        return _INVALID, -1
+    return state, title_offset
+
+
+def _title_status(text: str) -> str:
+    """Return the state of a title text that has lost its leading space."""
+    opener = text[:1]
+    closer = _TITLE_OPENERS.get(opener)
+    if closer is None:
+        return _INVALID
+    return _scan_title(text, opener, closer)
+
+
+def _scan_title(text: str, opener: str, closer: str) -> str:
+    """Scan a title for escapes, nested parentheses and its closing mark."""
+    position = 1
+    while position < len(text):
+        char = text[position]
+        if char == "\\":
+            position += 2
+            continue
+        if char == closer and not _is_inner_parenthesis(text, position, opener):
+            tail = text[position + 1 :].strip()
+            return _COMPLETE if not tail else _INVALID
+        if opener == "(" and char == "(":
+            return _INVALID
+        position += 1
+    return _PARTIAL
+
+
+def _is_inner_parenthesis(text: str, position: int, opener: str) -> bool:
+    """Return whether a closing parenthesis is followed by another one."""
+    return opener == "(" and text[position + 1 :].lstrip().startswith(")")
 
 
 def _definition_continuation(

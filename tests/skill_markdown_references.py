@@ -11,16 +11,13 @@ import re
 import urllib.parse
 from typing import NamedTuple
 
+from skill_markdown_definitions import _DEFINITION_HEAD, is_complete_definition
 from skill_markdown_destinations import normalize_destination, parse_markdown_link
 
 _TAB_WIDTH = 4
 _BACKTICK = "`"
 _LINK_LABEL_START = re.compile(r"!?\[")
 _LABEL_DELTAS = {"[": 1, "]": -1}
-_REFERENCE_DEFINITION = re.compile(
-    r"^\s{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:\s*(?P<destination><[^>\n]+>|\S+)"
-    r"""(?:\s+(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\((?:[^()\\\n]|\\.)*\)))?\s*$"""
-)
 
 
 class MarkdownReference(NamedTuple):
@@ -211,8 +208,8 @@ def references_in_block(text: str) -> list[MarkdownReference]:
         Candidates in source order. Link paths are percent-decoded after the
         fragment is split; inline code paths stay literal.
     """
-    definition = _REFERENCE_DEFINITION.match(text)
-    if definition is not None:
+    definition = _DEFINITION_HEAD.match(text)
+    if definition is not None and is_complete_definition(text):
         destination = normalize_destination(definition.group("destination"))
         return [
             MarkdownReference(
