@@ -11,6 +11,7 @@ from __future__ import annotations
 import html
 import html.entities
 import re
+import string
 import urllib.parse
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -19,12 +20,13 @@ if TYPE_CHECKING:
 
 _CONTROL_CHAR_LIMIT = 0x20
 _TAB_WIDTH = 4
+_CODE_INDENT = 4
 _BACKTICK = "`"
 _FENCE = re.compile(r"^\s*(?P<fence>`{3,}|~{3,})(?P<rest>.*)$")
 _BLOCKQUOTE_MARKER = re.compile(r" {0,3}> ?")
 _LIST_ITEM = re.compile(
-    r"^(?P<prefix>(?P<indent>[ \t]*)(?:[-+*]|\d{1,9}[.)])(?P<gap>[ \t]+))"
-    r"(?P<rest>.*)$"
+    r"^(?P<prefix>(?P<indent>[ \t]*)(?P<marker>[-+*]|\d{1,9}[.)])"
+    r"(?P<gap>[ \t]+))(?P<rest>.*)$"
 )
 _HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
 _LINK_LABEL_START = re.compile(r"!?\[")
@@ -85,17 +87,146 @@ def _append_prose_line(
 ) -> int:
     """Append one prose line and return the active blockquote depth."""
     number, stripped, depth = item
+    if quote_depth is not None and depth != quote_depth:
+        _flush_block(blocks, block_lines)
     standalone_definition = not block_lines and _REFERENCE_DEFINITION.match(stripped)
     if _HEADING.match(stripped) or standalone_definition:
         _flush_block(blocks, block_lines)
         blocks.append((stripped, [(0, number)]))
         return depth
-    if block_lines and _LIST_ITEM.match(stripped):
-        _flush_block(blocks, block_lines)
-    if quote_depth is not None and depth != quote_depth:
+    if block_lines and _starts_new_list_item(stripped, block_lines[0][1]):
         _flush_block(blocks, block_lines)
     block_lines.append((number, stripped))
     return depth
+
+
+def _starts_new_list_item(text: str, block_start: str) -> bool:
+    """Return whether text starts a list item in the block's context."""
+    item = _LIST_ITEM.match(text)
+    if item is None:
+        return False
+    if _marker_can_interrupt_paragraph(item.group("marker")):
+        return True
+    return _LIST_ITEM.match(block_start) is not None
+
+
+def _list_content_indent(item: re.Match[str]) -> int:
+    """Return the content column of a list item marker."""
+    return _column_width(item.group("prefix"))
+
+
+def _marker_can_interrupt_paragraph(marker: str) -> bool:
+    """Return whether a list marker can interrupt an open paragraph."""
+    if marker[0] not in string.digits:
+        return True
+    return marker in {"1.", "1)"}
+
+
+def _start_list_line(
+    text: str,
+    depth: int,
+    *,
+    paragraph_active: bool,
+) -> tuple[tuple[int, int], str, int]:
+    """Return list context, candidate text, and stripped columns for a line."""
+    item = _LIST_ITEM.match(text)
+    if item is None or _leading_width(text) >= _CODE_INDENT:
+        return (0, 0), text, 0
+    marker = item.group("marker")
+    if paragraph_active and not _marker_can_interrupt_paragraph(marker):
+        return (0, 0), text, 0
+    return (_list_content_indent(item), depth), text, 0
+
+
+def _active_list_line(
+    text: str,
+    depth: int,
+    context: tuple[int, int],
+    *,
+    paragraph_active: bool,
+) -> tuple[tuple[int, int], str, int]:
+    """Return list context, candidate text, and stripped columns for a line."""
+    if not context[0] or depth != context[1]:
+        return _start_list_line(
+            text,
+            depth,
+            paragraph_active=paragraph_active,
+        )
+    if not text.strip():
+        return context, text, 0
+    if _leading_width(text) >= context[0]:
+        candidate = _strip_columns(text, context[0])
+        nested = _LIST_ITEM.match(candidate)
+        if nested is not None and _leading_width(candidate) < _CODE_INDENT:
+            indent = context[0] + _list_content_indent(nested)
+            return (indent, depth), candidate, context[0]
+        return context, candidate, context[0]
+    item = _LIST_ITEM.match(text)
+    if item is not None:
+        return (_list_content_indent(item), depth), text, 0
+    return _start_list_line(text, depth, paragraph_active=paragraph_active)
+
+
+class _ScanState(NamedTuple):
+    """Block-scan state carried between Markdown lines."""
+
+    fence: tuple[str, int, int, int] | None
+    indented_code: bool
+    paragraph_active: bool
+    list_context: tuple[int, int]
+
+
+def _process_line(
+    number: int,
+    line: str,
+    state: _ScanState,
+) -> tuple[_ScanState, tuple[int, str, int] | None]:
+    """Return updated scan state and an optional prose line."""
+    if state.fence is not None:
+        fence, reprocess = _next_fence_state(line, state.fence)
+        if not reprocess:
+            return _ScanState(
+                fence=fence,
+                indented_code=state.indented_code,
+                paragraph_active=state.paragraph_active,
+                list_context=state.list_context,
+            ), None
+        state = state._replace(fence=None)
+    stripped, depth = _strip_blockquotes(line)
+    list_context, candidate, base_columns = _active_list_line(
+        stripped,
+        depth,
+        state.list_context,
+        paragraph_active=state.paragraph_active,
+    )
+    if state.indented_code and _continues_indented_code(candidate):
+        return state._replace(list_context=list_context), None
+    if _starts_indented_code(
+        candidate,
+        paragraph_active=state.paragraph_active,
+    ):
+        return _ScanState(
+            fence=None,
+            indented_code=True,
+            paragraph_active=False,
+            list_context=list_context,
+        ), None
+    opened = _opening_fence(candidate, depth)
+    if opened is not None:
+        fence = (opened[0], opened[1], opened[2], opened[3] + base_columns)
+        return _ScanState(
+            fence=fence,
+            indented_code=False,
+            paragraph_active=False,
+            list_context=list_context,
+        ), None
+    next_state = _ScanState(
+        fence=None,
+        indented_code=False,
+        paragraph_active=_opens_paragraph(candidate),
+        list_context=list_context,
+    )
+    return next_state, (number, stripped, depth)
 
 
 def _unfenced_lines(
@@ -103,20 +234,41 @@ def _unfenced_lines(
 ) -> list[tuple[int, str, int] | None]:
     """Return non-fenced lines and fence-boundary markers."""
     result: list[tuple[int, str, int] | None] = []
-    fence: tuple[str, int, int, int] | None = None
+    state = _ScanState(
+        fence=None,
+        indented_code=False,
+        paragraph_active=False,
+        list_context=(0, 0),
+    )
     for number, line in enumerate(lines, 1):
-        if fence is not None:
-            fence, reprocess = _next_fence_state(line, fence)
-            if not reprocess:
-                continue
-        stripped, depth = _strip_blockquotes(line)
-        opened = _opening_fence(stripped, depth)
-        if opened is not None:
-            fence = opened
+        state, prose = _process_line(number, line, state)
+        if prose is not None:
+            result.append(prose)
+        elif state.indented_code or state.fence is not None:
             result.append(None)
-            continue
-        result.append((number, stripped, depth))
     return result
+
+
+def _continues_indented_code(text: str) -> bool:
+    """Return whether a line continues an indented code block."""
+    return not text.strip() or _is_indented_code(text)
+
+
+def _starts_indented_code(text: str, *, paragraph_active: bool) -> bool:
+    """Return whether a line starts an indented code block."""
+    return _is_indented_code(text) and not paragraph_active
+
+
+def _opens_paragraph(text: str) -> bool:
+    """Return whether a nonblank line opens or continues a paragraph."""
+    return bool(text.strip()) and not _HEADING.match(text)
+
+
+def _is_indented_code(text: str) -> bool:
+    """Return whether a nonblank line is indented as a code block."""
+    if not text.strip():
+        return False
+    return _leading_width(text) >= _CODE_INDENT
 
 
 def _flush_block(
@@ -138,7 +290,9 @@ def _flush_block(
 
 
 def _fence_match(text: str) -> re.Match[str] | None:
-    """Return a fence match unless a backtick info string has backticks."""
+    """Return a fence match for a validly indented fence line."""
+    if _leading_width(text) >= _CODE_INDENT:
+        return None
     match = _FENCE.match(text)
     if match is None:
         return None
@@ -176,8 +330,9 @@ def _column_width(text: str) -> int:
 
 
 def _leading_width(line: str) -> int:
-    """Return the display width of leading spaces."""
-    return len(line) - len(line.lstrip(" "))
+    """Return the display width of leading whitespace."""
+    prefix_length = len(line) - len(line.lstrip(" \t"))
+    return _column_width(line[:prefix_length])
 
 
 def _strip_columns(line: str, columns: int) -> str:
@@ -244,7 +399,7 @@ def _decode_markdown_destination(destination: str) -> str:
     return _MARKDOWN_ESCAPE_OR_ENTITY.sub(decode, destination)
 
 
-def _normalise_destination(destination: str) -> str:
+def _normalize_destination(destination: str) -> str:
     """Return a destination without angle brackets and with Markdown decoded."""
     if destination.startswith("<") and destination.endswith(">"):
         destination = destination[1:-1]
@@ -336,12 +491,12 @@ def _parse_link_destination(line: str, start: int) -> tuple[str, int, int] | Non
         end = _find_angle_destination_end(line, position + 1)
         if end == -1:
             return None
-        destination = _normalise_destination(line[position : end + 1])
+        destination = _normalize_destination(line[position : end + 1])
         return destination, end + 1, position
     end = _find_bare_destination_end(line, position)
     if end <= position:
         return None
-    return _normalise_destination(line[position:end]), end, position
+    return _normalize_destination(line[position:end]), end, position
 
 
 def _after_optional_title(line: str, start: int) -> int | None:
@@ -395,14 +550,14 @@ def _find_closing_backticks(line: str, start: int, length: int, end: int) -> int
     return -1
 
 
-def _normalise_code_span(token: str) -> str:
-    """Return code-span content with CommonMark line-break normalisation."""
-    normalised = token.replace("\n", " ")
-    if not normalised.strip():
-        return normalised
-    if normalised.startswith(" ") and normalised.endswith(" "):
-        return normalised[1:-1]
-    return normalised
+def _normalize_code_span(token: str) -> str:
+    """Return code-span content with CommonMark line-break normalization."""
+    normalized = token.replace("\n", " ")
+    if not normalized.strip():
+        return normalized
+    if normalized.startswith(" ") and normalized.endswith(" "):
+        return normalized[1:-1]
+    return normalized
 
 
 def _code_span_at(
@@ -422,7 +577,7 @@ def _code_span_at(
     if closing == -1:
         return None, run_end
     return (
-        _normalise_code_span(line[run_end:closing]),
+        _normalize_code_span(line[run_end:closing]),
         closing + (run_end - position),
     )
 
@@ -530,7 +685,7 @@ def references_in_block(text: str) -> list[MarkdownReference]:
     """
     definition = _REFERENCE_DEFINITION.match(text)
     if definition is not None:
-        destination = _normalise_destination(definition.group("destination"))
+        destination = _normalize_destination(definition.group("destination"))
         return [
             MarkdownReference(
                 reference=destination,

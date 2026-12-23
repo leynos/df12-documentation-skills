@@ -117,16 +117,31 @@ def test_the_fixture_tree_satisfies_the_contract(tmp_path: Path) -> None:
     )
 
 
-def test_a_missing_local_reference_is_reported(
+@pytest.mark.parametrize(
+    ("markdown", "reference", "message"),
+    [
+        pytest.param(
+            "Read `references/absent.md`.\n",
+            "references/absent.md",
+            "missing local reference was not reported",
+            id="local",
+        ),
+        pytest.param(
+            "Read the bundled `assets/template.md`.\n",
+            "assets/template.md",
+            "missing bundled asset reference was not reported",
+            id="bundled-asset",
+        ),
+    ],
+)
+def test_a_missing_inline_bundled_reference_is_reported(
     missing_report: Callable[..., list[str]],
+    markdown: str,
+    reference: str,
+    message: str,
 ) -> None:
-    """An inline references/ path that does not exist is reported."""
-    _assert_missing(
-        missing_report,
-        "Read `references/absent.md`.\n",
-        _report_expected("references/absent.md"),
-        "missing local reference was not reported",
-    )
+    """An inline references/ or assets/ path that does not exist is reported."""
+    _assert_missing(missing_report, markdown, _report_expected(reference), message)
 
 
 def test_a_missing_companion_skill_reference_is_reported(
@@ -434,18 +449,6 @@ def test_footnote_content_is_scanned_for_references(
     )
 
 
-def test_a_missing_bundled_asset_reference_is_reported(
-    missing_report: Callable[..., list[str]],
-) -> None:
-    """An explicitly bundled path outside references/ is checked."""
-    _assert_missing(
-        missing_report,
-        "Read the bundled `assets/template.md`.\n",
-        _report_expected("assets/template.md"),
-        "missing bundled asset reference was not reported",
-    )
-
-
 def test_markdown_links_resolve_from_their_source_document(
     missing_report: Callable[..., list[str]],
 ) -> None:
@@ -562,43 +565,116 @@ def test_list_item_fences_are_excluded(
     )
 
 
-def test_list_item_end_closes_a_fenced_example(
-    missing_report: Callable[..., list[str]],
-) -> None:
-    """An outdented line ends a list-item fence and is scanned."""
-    _assert_missing(
-        missing_report,
-        (
-            "- ```markdown\n"
-            "  Read `references/inside-unclosed-list.md`.\n"
-            "Read `references/absent-after-list-exit.md`.\n"
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(
+            (
+                (
+                    "- ```markdown\n"
+                    "  Read `references/inside-unclosed-list.md`.\n"
+                    "Read `references/absent-after-list-exit.md`.\n"
+                ),
+                "references/absent-after-list-exit.md",
+                3,
+                "line after a list-item exit was not scanned",
+            ),
+            id="list-fence-exit",
         ),
-        _report_expected("references/absent-after-list-exit.md", line=3),
-        "line after a list-item exit was not scanned",
+        pytest.param(
+            (
+                (
+                    "Example:\n\n"
+                    "    Read `references/indented-example.md`.\n\n"
+                    "Read `references/absent-after-indented-code.md`.\n"
+                ),
+                "references/absent-after-indented-code.md",
+                5,
+                "indented code block was not excluded or scanning did not resume",
+            ),
+            id="indented-code",
+        ),
+        pytest.param(
+            (
+                "- Example:\n\n    Read `references/absent-list-continuation.md`.\n",
+                "references/absent-list-continuation.md",
+                3,
+                "list continuation paragraph was mistaken for indented code",
+            ),
+            id="list-continuation",
+        ),
+        pytest.param(
+            (
+                (
+                    "- Example:\n\n"
+                    "      Read `references/inside-list-code.md`.\n\n"
+                    "Read `references/absent-after-list-code.md`.\n"
+                ),
+                "references/absent-after-list-code.md",
+                5,
+                "indented code inside a list was scanned",
+            ),
+            id="list-indented-code",
+        ),
+        pytest.param(
+            (
+                (
+                    "Example:\n\n"
+                    "    ```text\n"
+                    "    Read `references/hidden-indented.md`.\n"
+                    "Read `references/absent-after-indented-fence.md`.\n"
+                ),
+                "references/absent-after-indented-fence.md",
+                5,
+                "indented fence-like code hid a later reference",
+            ),
+            id="indented-fence-like",
+        ),
+    ],
+)
+def test_excluded_blocks_resume_scanning_after_boundaries(
+    missing_report: Callable[..., list[str]],
+    case: tuple[str, str, int, str],
+) -> None:
+    """Indented code, list exits and continuations scan correctly."""
+    markdown, reference, line, message = case
+    _assert_missing(
+        missing_report,
+        markdown,
+        _report_expected(reference, line=line),
+        message,
     )
 
 
-def test_wrapped_link_label_is_scanned(
+@pytest.mark.parametrize(
+    ("markdown", "reference", "message"),
+    [
+        pytest.param(
+            "See [the detailed\nguide](references/absent-wrapped.md).\n",
+            "references/absent-wrapped.md",
+            "wrapped link destination was not reported",
+            id="link-label",
+        ),
+        pytest.param(
+            "Example: `text\n` and `references/absent-wrapped-span.md`.\n",
+            "references/absent-wrapped-span.md",
+            "wrapped code span reference was not reported",
+            id="code-span",
+        ),
+    ],
+)
+def test_wrapped_links_and_code_spans_are_scanned(
     missing_report: Callable[..., list[str]],
+    markdown: str,
+    reference: str,
+    message: str,
 ) -> None:
-    """A link label wrapped onto a second line is parsed as one link."""
+    """Links and code spans wrapped onto a second line are parsed whole."""
     _assert_missing(
         missing_report,
-        "See [the detailed\nguide](references/absent-wrapped.md).\n",
-        _report_expected("references/absent-wrapped.md", line=2),
-        "wrapped link destination was not reported",
-    )
-
-
-def test_wrapped_code_span_is_scanned(
-    missing_report: Callable[..., list[str]],
-) -> None:
-    """A code span wrapped onto a second line is parsed as one span."""
-    _assert_missing(
-        missing_report,
-        "Example: `text\n` and `references/absent-wrapped-span.md`.\n",
-        _report_expected("references/absent-wrapped-span.md", line=2),
-        "wrapped code span reference was not reported",
+        markdown,
+        _report_expected(reference, line=2),
+        message,
     )
 
 
@@ -613,15 +689,59 @@ def test_reference_like_line_inside_paragraph_is_not_a_definition(
     assert report == [], "reference-like line split an inline code span"
 
 
-def test_sibling_list_items_do_not_share_inline_spans(
+def test_non_one_ordered_marker_does_not_interrupt_paragraph(
     missing_report: Callable[..., list[str]],
 ) -> None:
-    """A new list item starts a block before inline spans are parsed."""
+    """An ordered marker other than 1 cannot interrupt paragraph text."""
     _assert_missing(
         missing_report,
-        "- Example: `unfinished\n- Read `references/absent-list-item.md`.\n",
-        _report_expected("references/absent-list-item.md", line=2),
-        "sibling list item inherited an unclosed code span",
+        "Read `references/my\n2. guide.md`.\n",
+        _report_expected("references/my 2. guide.md", line=1),
+        "ordered marker split a wrapped code span",
+    )
+
+
+@pytest.mark.parametrize(
+    ("markdown", "reference", "message"),
+    [
+        pytest.param(
+            "- Example: `unfinished\n- Read `references/absent-list-item.md`.\n",
+            "references/absent-list-item.md",
+            "sibling list item inherited an unclosed code span",
+            id="bullet",
+        ),
+        pytest.param(
+            "1. Example: `unfinished\n2. Read `references/absent-ordered-item.md`.\n",
+            "references/absent-ordered-item.md",
+            "ordered list item inherited an unclosed code span",
+            id="ordered",
+        ),
+    ],
+)
+def test_sibling_list_items_start_a_new_list_item(
+    missing_report: Callable[..., list[str]],
+    markdown: str,
+    reference: str,
+    message: str,
+) -> None:
+    """A sibling list item starts a block before inline parsing."""
+    _assert_missing(
+        missing_report,
+        markdown,
+        _report_expected(reference, line=2),
+        message,
+    )
+
+
+def test_quoted_definition_after_paragraph_is_checked(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A blockquote boundary flushes a paragraph before a definition."""
+    _assert_missing(
+        missing_report,
+        "Intro\n> [guide]: references/absent-quoted-definition.md\n> Continued\n",
+        _report_expected("references/absent-quoted-definition.md", line=2),
+        "quoted definition after a paragraph was not reported",
     )
 
 
@@ -630,7 +750,7 @@ def _add_wrapped_filename_target(skills_root: Path) -> None:
     _write(skills_root / "first-skill/references/my guide.md", "# Guide\n")
 
 
-def test_wrapped_code_span_path_normalises_line_breaks(
+def test_wrapped_code_span_path_normalizes_line_breaks(
     missing_report: Callable[..., list[str]],
 ) -> None:
     """A wrapped code-span path joins with a space and resolves."""
@@ -639,7 +759,7 @@ def test_wrapped_code_span_path_normalises_line_breaks(
         prepare=_add_wrapped_filename_target,
     )
 
-    assert report == [], "wrapped code-span path was not normalised"
+    assert report == [], "wrapped code-span path was not normalized"
 
 
 def test_code_span_surrounding_spaces_are_removed(
