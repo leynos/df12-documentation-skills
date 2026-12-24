@@ -328,3 +328,37 @@ def test_definition_title_line_is_not_scanned_as_prose(
         report = report_factory(Path(directory))(markdown=markdown)
 
     assert report == [], "definition title line was scanned as prose"
+
+
+@settings(max_examples=100, deadline=None)
+@given(
+    fence_char=st.sampled_from(["`", "~"]),
+    length=st.integers(min_value=3, max_value=6),
+    trailing=st.sampled_from(["", " ", "\t", "\u00a0"]),
+)
+def test_only_space_and_tab_trailing_close_a_fence(
+    fence_char: str,
+    length: int,
+    trailing: str,
+) -> None:
+    """Closing fences accept only space and tab trailing whitespace."""
+    fence = fence_char * length
+    lines = [
+        fence,
+        "Read `references/inside.md`.",
+        fence + trailing,
+        "Read `references/after-candidate.md`.",
+        fence,
+        "Read `references/after.md`.",
+    ]
+    blocks = scan_prose_blocks(lines)
+    joined = "\n".join(text for text, _ in blocks)
+    closes_early = trailing in {"", " ", "\t"}
+
+    assert "references/inside.md" not in joined, "fenced content was scanned as prose"
+    assert ("references/after-candidate.md" in joined) == closes_early, (
+        "closing fence trailing whitespace was classified incorrectly"
+    )
+    assert ("references/after.md" in joined) == (not closes_early), (
+        "text after the real closing fence was classified incorrectly"
+    )

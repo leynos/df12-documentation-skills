@@ -142,5 +142,5 @@ def _fence_closes(candidate: str, fence_char: str, fence_length: int) -> bool:
     if match is None:
         return False
     fence = match.group("fence")
-    rest = match.group("rest").strip()
+    rest = match.group("rest").strip(" \t")
     return fence[0] == fence_char and len(fence) >= fence_length and not rest

@@ -885,3 +885,20 @@ def test_non_breaking_space_before_fence_does_not_open_fence(
         _report_expected("references/absent.md", line=3),
         "non-breaking space before fence opened a fenced block",
     )
+
+
+def test_non_breaking_space_after_fence_does_not_close_fence(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A non-breaking space after tildes does not close a fence."""
+    assert missing_report(
+        markdown=(
+            "~~~\n"
+            "~~~\u00a0\n"
+            "Read `references/example.md`.\n"
+            "~~~\n"
+            "Read `references/absent-after.md`.\n"
+        ),
+    ) == [
+        _report_expected("references/absent-after.md", line=5),
+    ], "non-breaking space after fence closed the fenced block early"
