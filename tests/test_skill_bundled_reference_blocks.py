@@ -947,13 +947,25 @@ def test_non_breaking_space_line_ends_indented_code(
     )
 
 
-def test_non_breaking_space_after_definition_colon_is_checked(
+def test_non_breaking_space_after_definition_colon_belongs_to_destination(
     missing_report: Callable[..., list[str]],
 ) -> None:
-    """A non-breaking space after the colon still separates the destination."""
-    _assert_missing(
-        missing_report,
-        "[guide]:\u00a0references/absent.md\n\n[guide]\n",
-        _report_expected("references/absent.md", line=1),
-        "non-breaking space after the definition colon hid the destination",
-    )
+    """A non-breaking space after the colon starts the destination."""
+    assert (
+        missing_report(
+            markdown="[guide]:\u00a0references/absent.md\n\n[guide]\n",
+        )
+        == []
+    ), "non-breaking space after the definition colon was discarded"
+
+
+def test_non_breaking_space_before_link_title_is_not_a_link(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A non-breaking space cannot separate a destination from its title."""
+    assert (
+        missing_report(
+            markdown='[guide](<references/absent.md>\u00a0"title")\n',
+        )
+        == []
+    ), "non-breaking space before a link title was accepted as a link"

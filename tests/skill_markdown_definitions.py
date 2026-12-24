@@ -13,11 +13,11 @@ if TYPE_CHECKING:
     from skill_markdown_block_scan import _ProseLine
 
 _DEFINITION_HEAD = re.compile(
-    r"^[ \t]{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:\s*"
+    r"^[ \t]{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:[ \t]*(?:\n[ \t]*)?"
     r"(?P<destination><[^>\n]+>|[^ \t\n\r\f\v]+)(?P<rest>.*)$",
     re.DOTALL,
 )
-_DEFINITION_OPENER = re.compile(r"^[ \t]{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:\s*$")
+_DEFINITION_OPENER = re.compile(r"^[ \t]{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:[ \t]*$")
 _TITLE_OPENERS = {'"': '"', "'": "'", "(": ")"}
 _TITLE_CLOSERS = frozenset(_TITLE_OPENERS.values())
 _COMPLETE = "complete"

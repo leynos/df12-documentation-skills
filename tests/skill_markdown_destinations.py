@@ -11,6 +11,7 @@ import html.entities
 import re
 
 _CONTROL_CHAR_LIMIT = 0x20
+_ASCII_WHITESPACE = " \t\n\v\f\r"
 _TITLE_PATTERNS = {
     '"': re.compile(r'\\.|["]'),
     "'": re.compile(r"\\.|[']"),
@@ -75,7 +76,7 @@ def _bare_destination_step(line: str, position: int, depth: int) -> tuple[int, i
     char = line[position]
     if char == "\\":
         return position + 2, depth
-    if char in " \t\n\r\f\v" or ord(char) < _CONTROL_CHAR_LIMIT:
+    if char in _ASCII_WHITESPACE or ord(char) < _CONTROL_CHAR_LIMIT:
         return -1, depth
     delta = _PAREN_DELTAS.get(char, 0)
     if not delta:
@@ -116,7 +117,7 @@ def _find_title_end(line: str, start: int) -> int:
 
 def _skip_whitespace(line: str, position: int) -> int:
     """Return the next non-whitespace position in a line."""
-    while position < len(line) and line[position].isspace():
+    while position < len(line) and line[position] in _ASCII_WHITESPACE:
         position += 1
     return position
 
