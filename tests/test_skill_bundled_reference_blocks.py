@@ -969,3 +969,31 @@ def test_non_breaking_space_before_link_title_is_not_a_link(
         )
         == []
     ), "non-breaking space before a link title was accepted as a link"
+
+
+def test_non_breaking_space_definition_keeps_indented_code_excluded(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A non-breaking destination does not consume following indented code."""
+    assert missing_report(
+        markdown=(
+            "[guide]:\u00a0\n"
+            "    Read `references/example.md`.\n"
+            "\n"
+            "Read `references/absent-after.md`.\n"
+        ),
+    ) == [
+        _report_expected("references/absent-after.md", line=4),
+    ], "non-breaking destination consumed following indented code"
+
+
+def test_multiline_angle_destination_is_not_a_link(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A line ending inside an angle destination ignores only the outer link."""
+    _assert_missing(
+        missing_report,
+        "See [bad](<references/example\n[real](references/absent.md)>).\n",
+        _report_expected("references/absent.md", line=2),
+        "multiline angle destination hid the inner link or reported the outer path",
+    )

@@ -17,7 +17,7 @@ _TITLE_PATTERNS = {
     "'": re.compile(r"\\.|[']"),
     "(": re.compile(r"\\.|[()]"),
 }
-_ANGLE_SCAN = re.compile(r"\\.|[<>]")
+_ANGLE_SCAN = re.compile(r"\\.|[<>\n\r]")
 _PAREN_DELTAS = {"(": 1, ")": -1}
 _MARKDOWN_ESCAPE_OR_ENTITY = re.compile(
     r"""\\(?P<escaped>[!"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~])"""
@@ -66,7 +66,7 @@ def _find_angle_destination_end(line: str, start: int) -> int:
         delimiter = match.group()
         if delimiter == ">":
             return match.start()
-        if delimiter == "<":
+        if delimiter in {"<", "\n", "\r"}:
             return -1
     return -1
 
