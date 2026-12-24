@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from skill_markdown_destinations import _ESCAPABLE_PUNCTUATION
 from skill_markdown_indentation import _LIST_ITEM
 
 if TYPE_CHECKING:
@@ -181,13 +182,26 @@ def _valid_definition_destination(destination: str) -> bool:
 
 
 def _parentheses_balanced(text: str) -> bool:
-    """Return whether parentheses in text are balanced and never negative."""
+    """Return whether unescaped parentheses in text are balanced."""
     depth = 0
-    for char in text:
-        depth += {"(": 1, ")": -1}.get(char, 0)
+    position = 0
+    while position < len(text):
+        if _escaped_at(text, position):
+            position += 2
+            continue
+        depth += {"(": 1, ")": -1}.get(text[position], 0)
         if depth < 0:
             return False
+        position += 1
     return depth == 0
+
+
+def _escaped_at(text: str, position: int) -> bool:
+    """Return whether a Markdown punctuation character is escaped here."""
+    return (
+        text[position] == "\\"
+        and text[position + 1 : position + 2] in _ESCAPABLE_PUNCTUATION
+    )
 
 
 def _starts_title(text: str) -> bool:
