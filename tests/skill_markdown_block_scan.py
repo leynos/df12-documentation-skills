@@ -247,7 +247,7 @@ def _opened_state(
     if fence is not None:
         return _fence_state(opened.containers, fence), None
     if not paragraph_continues:
-        carried, consumed = advance_definition(None, opened.text)
+        carried, consumed, _ = advance_definition(None, opened.text)
         if consumed:
             return _definition_state(opened.containers, carried), _prose_line(
                 number,
@@ -280,9 +280,14 @@ def _carry_definition(
         return None, paragraph_continues, False
     if _fence_match(opened.text) is not None:
         return None, paragraph_continues, False
-    carried, consumed = advance_definition(state.definition, opened.text)
+    carried, consumed, paragraph_continues = advance_definition(
+        state.definition,
+        opened.text,
+    )
     if consumed:
         return carried, False, True
+    if paragraph_continues:
+        return None, True, False
     return None, False, False
 
 

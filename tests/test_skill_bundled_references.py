@@ -523,85 +523,52 @@ def test_examples_project_paths_urls_and_external_template_are_ignored(
     [
         ("references/missing\\(v2.md", "references/missing(v2.md"),
         ("references/missing\\(v2\\).md", "references/missing(v2).md"),
-    ],
-    ids=["escaped-opening", "escaped-opening-and-closing"],
-)
-def test_escaped_parentheses_in_definition_destination_are_checked(
-    missing_report: Callable[..., list[str]],
-    destination: str,
-    expected: str,
-) -> None:
-    """Escaped parentheses do not unbalance a definition destination."""
-    _assert_missing(
-        missing_report,
-        f"[guide]: {destination}\n\n[guide]\n",
-        _report_expected(expected),
-        "escaped parentheses in a definition destination hid the missing file",
-    )
-
-
-def test_existing_definition_destination_with_escaped_parentheses_resolves(
-    missing_report: Callable[..., list[str]],
-) -> None:
-    """A definition destination with escaped parentheses resolves to a file."""
-    assert (
-        missing_report(
-            markdown="[guide]: references/guide\\(v2\\).md\n\n[guide]\n",
-            prepare=lambda root: _write(
-                root / "first-skill/references/guide(v2).md",
-                "# Guide\n",
-            ),
-        )
-        == []
-    ), "escaped parentheses in a definition destination were rejected"
-
-
-@pytest.mark.parametrize(
-    ("destination", "expected"),
-    [
         ("<references/missing\\>v2.md>", "references/missing>v2.md"),
         ("<references/missing\\<v2.md>", "references/missing<v2.md"),
     ],
-    ids=["escaped-closing-angle", "escaped-opening-angle"],
+    ids=[
+        "escaped-parenthesis",
+        "escaped-parentheses",
+        "escaped-closing-angle",
+        "escaped-opening-angle",
+    ],
 )
-def test_escaped_angle_brackets_in_definition_destination_are_checked(
+def test_escaped_definition_destination_is_checked(
     missing_report: Callable[..., list[str]],
     destination: str,
     expected: str,
 ) -> None:
-    """Escaped angle brackets do not close or open a definition destination."""
+    """Escaped punctuation does not hide a missing definition destination."""
     _assert_missing(
         missing_report,
         f"[guide]: {destination}\n\n[guide]\n",
         _report_expected(expected),
-        "escaped angle bracket in a definition destination hid the missing file",
+        "escaped punctuation in a definition destination hid the missing file",
     )
 
 
 @pytest.mark.parametrize(
     ("destination", "target"),
     [
+        ("references/guide\\(v2\\).md", "references/guide(v2).md"),
         ("<references/guide\\>v2.md>", "references/guide>v2.md"),
         ("<references/guide\\<v2.md>", "references/guide<v2.md"),
     ],
-    ids=["escaped-closing-angle", "escaped-opening-angle"],
+    ids=["escaped-parentheses", "escaped-closing-angle", "escaped-opening-angle"],
 )
-def test_existing_definition_destination_with_escaped_angle_bracket_resolves(
+def test_existing_definition_destination_with_escapes_resolves(
     missing_report: Callable[..., list[str]],
     destination: str,
     target: str,
 ) -> None:
-    """A definition destination with an escaped angle bracket resolves."""
+    """A definition destination with escaped punctuation resolves to a file."""
     assert (
         missing_report(
             markdown=f"[guide]: {destination}\n\n[guide]\n",
-            prepare=lambda root: _write(
-                root / "first-skill" / target,
-                "# Guide\n",
-            ),
+            prepare=lambda root: _write(root / "first-skill" / target, "# Guide\n"),
         )
         == []
-    ), "escaped angle bracket in a definition destination was rejected"
+    ), "escaped punctuation in a definition destination was rejected"
 
 
 @pytest.mark.parametrize(
@@ -625,13 +592,78 @@ def test_unescaped_angle_brackets_in_definition_destination_are_invalid(
     ), "unescaped angle bracket was accepted inside a definition destination"
 
 
-def test_angle_definition_destination_allows_unbalanced_parentheses(
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(
+            (
+                "[guide]: <references/absent(v2.md>\n\n[guide]\n",
+                "references/absent(v2.md",
+                1,
+                "angle definition destination rejected unbalanced parentheses",
+            ),
+            id="angle-unbalanced-parentheses",
+        ),
+        pytest.param(
+            (
+                "[guide]: references/guide.md (See `references/absent.md`))\n",
+                "references/absent.md",
+                1,
+                "malformed parenthesised title hid its prose reference",
+            ),
+            id="extra-title-parenthesis",
+        ),
+        pytest.param(
+            (
+                (
+                    '[guide]: references/guide.md "title" extra\n'
+                    "    Read `references/absent.md`.\n"
+                ),
+                "references/absent.md",
+                2,
+                "invalid definition candidate hid indented prose",
+            ),
+            id="invalid-definition-paragraph",
+        ),
+        pytest.param(
+            (
+                "[guide]:\n    Read `references/absent.md`.\n",
+                "references/absent.md",
+                2,
+                "incomplete definition candidate hid indented prose",
+            ),
+            id="incomplete-definition-paragraph",
+        ),
+    ],
+)
+def test_definition_prose_and_angle_destination_fixtures(
     missing_report: Callable[..., list[str]],
+    case: tuple[str, str, int, str],
 ) -> None:
-    """Parenthesis balance applies only to unbracketed destinations."""
+    """Angle destination and malformed definition prose follow CommonMark."""
+    markdown, expected, line, message = case
     _assert_missing(
         missing_report,
-        "[guide]: <references/absent(v2.md>\n\n[guide]\n",
-        _report_expected("references/absent(v2.md"),
-        "angle definition destination rejected unbalanced parentheses",
+        markdown,
+        _report_expected(expected, line=line),
+        message,
     )
+
+
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        ("[guide]: references/guide.md (See `references/title-only.md`)\n\n[guide]\n"),
+        (
+            "[guide]: references/guide.md "
+            "(See \\(x\\) `references/title-only.md`)\n\n[guide]\n"
+        ),
+    ],
+    ids=["parenthesised-title", "escaped-parentheses"],
+)
+def test_valid_definition_title_hides_reference(
+    missing_report: Callable[..., list[str]],
+    markdown: str,
+) -> None:
+    """A valid definition title is not scanned as prose."""
+    assert missing_report(markdown=markdown) == [], "definition title leaked into prose"

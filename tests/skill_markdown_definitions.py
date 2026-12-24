@@ -135,7 +135,7 @@ def _collect_definition(
 def advance_definition(
     previous: str | None,
     text: str,
-) -> tuple[str | None, bool]:
+) -> tuple[str | None, bool, bool]:
     """Advance a reference definition across one physical line.
 
     Parameters
@@ -148,32 +148,24 @@ def advance_definition(
 
     Returns
     -------
-    tuple[str | None, bool]
-        The accumulated definition text to carry forward, and whether the
-        line belongs to a reference definition. A completed definition with a
-        title returns ``(None, True)`` so the next line starts a new block.
+    tuple[str | None, bool, bool]
+        The accumulated definition text to carry forward, whether the line
+        belongs to a reference definition, and whether an incomplete candidate
+        became invalid and the line instead continues its prose paragraph. A
+        completed definition with a title returns ``(None, True, False)`` so
+        the next line starts a new block.
     """
     if not text.strip(" \t"):
-        return None, False
+        return None, False, False
     candidate = text if previous is None else f"{previous}\n{text}"
     state, _ = _definition_status(candidate)
     if state == _COMPLETE:
-        return None, True
-    if state == _COMPLETE_NO_TITLE:
-        return candidate, True
-    if state == _PARTIAL and previous is not None:
-        return candidate, True
-    if previous is None and _starts_definition(candidate):
-        return candidate, True
-    return None, False
-
-
-def _starts_definition(text: str) -> bool:
-    """Return whether text can begin a reference definition."""
-    return (
-        _DEFINITION_OPENER.match(text) is not None
-        or _DEFINITION_HEAD.match(text) is not None
-    )
+        return None, True, False
+    if state in {_COMPLETE_NO_TITLE, _PARTIAL}:
+        return candidate, True, False
+    if previous is not None and _definition_status(previous)[0] == _PARTIAL:
+        return None, False, True
+    return None, False, False
 
 
 def _valid_definition_destination(destination: str) -> bool:
@@ -262,18 +254,13 @@ def _scan_title(text: str, opener: str, closer: str) -> str:
         if char == "\\":
             position += 2
             continue
-        if char == closer and not _is_inner_parenthesis(text, position, opener):
+        if char == closer:
             tail = text[position + 1 :].strip(" \t\n")
             return _COMPLETE if not tail else _INVALID
         if opener == "(" and char == "(":
             return _INVALID
         position += 1
     return _PARTIAL
-
-
-def _is_inner_parenthesis(text: str, position: int, opener: str) -> bool:
-    """Return whether a closing parenthesis is followed by another one."""
-    return opener == "(" and text[position + 1 :].lstrip(" \t\n").startswith(")")
 
 
 def _definition_continuation(

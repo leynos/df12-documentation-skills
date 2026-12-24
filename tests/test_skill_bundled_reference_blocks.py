@@ -1021,3 +1021,24 @@ def test_unbalanced_parentheses_in_definition_destination_is_invalid(
         )
         == []
     ), "unbalanced definition destination was accepted as a definition"
+
+
+def test_tab_after_quote_marker_consumes_one_indentation_column(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A tab padding after a quote marker leaves prose, not indented code."""
+    _assert_missing(
+        missing_report,
+        ">\t Read `references/absent.md`.\n",
+        _report_expected("references/absent.md"),
+        "tab padding after block quote marker was treated as indented code",
+    )
+
+
+def test_quote_tab_padding_still_allows_indented_code(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """Remaining indentation of four columns after quote padding is code."""
+    assert missing_report(markdown=">\t  Read `references/example.md`.\n") == [], (
+        "indented code after quote tab padding was scanned as prose"
+    )
