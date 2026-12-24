@@ -138,7 +138,7 @@ def test_a_missing_markdown_link_destination_is_reported(
     )
 
 
-def _add_parenthesised_target(skills_root: Path) -> None:
+def _add_parenthesized_target(skills_root: Path) -> None:
     """Create a bundled guide whose name contains parentheses."""
     _write(skills_root / "first-skill/references/guide(v2).md", "# Guide\n")
 
@@ -154,12 +154,12 @@ def test_markdown_link_destinations_handle_parentheses(
             "[missing](references/absent(v2).md), and "
             "[missing escaped](references/absent\\(v2\\).md).\n"
         ),
-        prepare=_add_parenthesised_target,
+        prepare=_add_parenthesized_target,
     )
 
     expected = _report_expected("references/absent(v2).md")
     assert report == [expected, expected], (
-        "parenthesised link destinations were not resolved correctly"
+        "parenthesized link destinations were not resolved correctly"
     )
 
 
@@ -609,7 +609,7 @@ def test_unescaped_angle_brackets_in_definition_destination_are_invalid(
                 "[guide]: references/guide.md (See `references/absent.md`))\n",
                 "references/absent.md",
                 1,
-                "malformed parenthesised title hid its prose reference",
+                "malformed parenthesized title hid its prose reference",
             ),
             id="extra-title-parenthesis",
         ),
@@ -659,7 +659,7 @@ def test_definition_prose_and_angle_destination_fixtures(
             "(See \\(x\\) `references/title-only.md`)\n\n[guide]\n"
         ),
     ],
-    ids=["parenthesised-title", "escaped-parentheses"],
+    ids=["parenthesized-title", "escaped-parentheses"],
 )
 def test_valid_definition_title_hides_reference(
     missing_report: Callable[..., list[str]],

@@ -363,7 +363,7 @@ definition title line ends the definition so following indented code stays
 excluded, an invalid or incomplete optional title leaves the completed
 definition intact and is scanned as prose, an invalid or incomplete definition
 candidate keeps its paragraph active so following indented prose is scanned, a
-parenthesised title closes at its first unescaped closing parenthesis, a fence
+parenthesized title closes at its first unescaped closing parenthesis, a fence
 opener ends a pending definition, fences, blank lines, definitions and link
 syntax accept only space, tab and line-ending whitespace, closing fences accept
 only space and tab trailing whitespace, non-breaking spaces are content rather
