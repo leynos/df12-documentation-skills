@@ -623,3 +623,15 @@ def test_unescaped_angle_brackets_in_definition_destination_are_invalid(
         )
         == []
     ), "unescaped angle bracket was accepted inside a definition destination"
+
+
+def test_angle_definition_destination_allows_unbalanced_parentheses(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """Parenthesis balance applies only to unbracketed destinations."""
+    _assert_missing(
+        missing_report,
+        "[guide]: <references/absent(v2.md>\n\n[guide]\n",
+        _report_expected("references/absent(v2.md"),
+        "angle definition destination rejected unbalanced parentheses",
+    )

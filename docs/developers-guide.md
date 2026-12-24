@@ -337,13 +337,13 @@ The supported bundled reference forms are:
   `skills/`; paths escaping `skills/` are treated as project references rather
   than bundled files.
 - Inline and reference-style Markdown link destinations resolve from the source
-  document's directory. Link destinations may contain balanced or escaped
-  parentheses; link labels may contain escaped or nested brackets and code
-  spans. Markdown link destinations are percent-decoded after their fragment is
-  split, while inline code paths remain literal, including any `#` character;
-  image destinations nested inside a link label are checked too. Code spans
-  inside a link label and link-shaped text inside an inline code span are not
-  treated as links.
+  document's directory. Unbracketed link destinations may contain balanced
+  parentheses, and destinations may contain escaped parentheses; link labels
+  may contain escaped or nested brackets and code spans. Markdown link
+  destinations are percent-decoded after their fragment is split, while inline
+  code paths remain literal, including any `#` character; image destinations
+  nested inside a link label are checked too. Code spans inside a link label
+  and link-shaped text inside an inline code span are not treated as links.
 
 The check joins consecutive prose lines into paragraphs, so wrapped links and
 code spans are parsed as one unit, with code-span line breaks normalized to
@@ -365,17 +365,17 @@ definition, fences, blank lines, definitions and link syntax accept only space,
 tab and line-ending whitespace, closing fences accept only space and tab
 trailing whitespace, non-breaking spaces are content rather than syntax
 whitespace, angle destinations cannot contain unescaped angle brackets or line
-endings, escape handling covers only escapable punctuation, definition
-destinations require balanced unescaped parentheses, and a definition-like line
-cannot interrupt an existing paragraph. Lazy paragraph continuations preserve
-their containers unless an unindented paragraph-interrupting list marker opens
-a new block, thematic breaks and headings act as standalone block boundaries,
-setext underlines end the heading paragraph, and diagnostics follow source
-order. The property tests in `tests/test_skill_markdown_properties.py` also
-assert that fenced content is never scanned as prose, that prose block line
-maps match their source lines, and that references and diagnostics preserve
-source order. Add a real bundled file and reference it with one of the forms
-above.
+endings, escape handling covers only escapable punctuation, unbracketed
+definition destinations require balanced unescaped parentheses, and a
+definition-like line cannot interrupt an existing paragraph. Lazy paragraph
+continuations preserve their containers unless an unindented
+paragraph-interrupting list marker opens a new block, thematic breaks and
+headings act as standalone block boundaries, setext underlines end the heading
+paragraph, and diagnostics follow source order. The property tests in
+`tests/test_skill_markdown_properties.py` also assert that fenced content is
+never scanned as prose, that prose block line maps match their source lines,
+and that references and diagnostics preserve source order. Add a real bundled
+file and reference it with one of the forms above.
 
 ______________________________________________________________________
 
