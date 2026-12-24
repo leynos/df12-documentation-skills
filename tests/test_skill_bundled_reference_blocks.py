@@ -18,9 +18,6 @@ from skill_reference_support import (
 from skill_reference_support import (
     report_factory,
 )
-from skill_reference_support import (
-    write_text as _write_text,
-)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -1024,41 +1021,3 @@ def test_unbalanced_parentheses_in_definition_destination_is_invalid(
         )
         == []
     ), "unbalanced definition destination was accepted as a definition"
-
-
-@pytest.mark.parametrize(
-    ("destination", "expected"),
-    [
-        ("references/missing\\(v2.md", "references/missing(v2.md"),
-        ("references/missing\\(v2\\).md", "references/missing(v2).md"),
-    ],
-    ids=["escaped-opening", "escaped-opening-and-closing"],
-)
-def test_escaped_parentheses_in_definition_destination_are_checked(
-    missing_report: Callable[..., list[str]],
-    destination: str,
-    expected: str,
-) -> None:
-    """Escaped parentheses do not unbalance a definition destination."""
-    _assert_missing(
-        missing_report,
-        f"[guide]: {destination}\n\n[guide]\n",
-        _report_expected(expected),
-        "escaped parentheses in a definition destination hid the missing file",
-    )
-
-
-def test_existing_definition_destination_with_escaped_parentheses_resolves(
-    missing_report: Callable[..., list[str]],
-) -> None:
-    """A definition destination with escaped parentheses resolves to a file."""
-    assert (
-        missing_report(
-            markdown="[guide]: references/guide\\(v2\\).md\n\n[guide]\n",
-            prepare=lambda root: _write_text(
-                root / "first-skill/references/guide(v2).md",
-                "# Guide\n",
-            ),
-        )
-        == []
-    ), "escaped parentheses in a definition destination were rejected"

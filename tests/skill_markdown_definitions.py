@@ -15,10 +15,12 @@ if TYPE_CHECKING:
 
 _DEFINITION_HEAD = re.compile(
     r"^[ \t]{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:[ \t]*(?:\n[ \t]*)?"
-    r"(?P<destination><[^>\n]+>|[^ \t\n\r\f\v]+)(?P<rest>.*)$",
+    r"(?P<destination><(?:\\[^\n\r]|[^<>\\\n\r])*>|[^ \t\n\r\f\v]+)"
+    r"(?P<rest>.*)$",
     re.DOTALL,
 )
 _DEFINITION_OPENER = re.compile(r"^[ \t]{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:[ \t]*$")
+_ANGLE_DESTINATION = re.compile(r"^<(?:\\[^\n\r]|[^<>\\\n\r])*>$")
 _TITLE_OPENERS = {'"': '"', "'": "'", "(": ")"}
 _TITLE_CLOSERS = frozenset(_TITLE_OPENERS.values())
 _COMPLETE = "complete"
@@ -177,7 +179,7 @@ def _starts_definition(text: str) -> bool:
 def _valid_definition_destination(destination: str) -> bool:
     """Return whether a definition destination has valid form."""
     if destination.startswith("<"):
-        return destination.endswith(">") and not destination[1:-1].startswith("<")
+        return _ANGLE_DESTINATION.fullmatch(destination) is not None
     return _parentheses_balanced(destination)
 
 

@@ -364,17 +364,18 @@ definition intact and is scanned as prose, a fence opener ends a pending
 definition, fences, blank lines, definitions and link syntax accept only space,
 tab and line-ending whitespace, closing fences accept only space and tab
 trailing whitespace, non-breaking spaces are content rather than syntax
-whitespace, angle destinations cannot contain line endings, escape handling
-covers only escapable punctuation, definition destinations require balanced
-unescaped parentheses, and a definition-like line cannot interrupt an existing
-paragraph. Lazy paragraph continuations preserve their containers unless an
-unindented paragraph-interrupting list marker opens a new block, thematic
-breaks and headings act as standalone block boundaries, setext underlines end
-the heading paragraph, and diagnostics follow source order. The property tests
-in `tests/test_skill_markdown_properties.py` also assert that fenced content is
-never scanned as prose, that prose block line maps match their source lines,
-and that references and diagnostics preserve source order. Add a real bundled
-file and reference it with one of the forms above.
+whitespace, angle destinations cannot contain unescaped angle brackets or line
+endings, escape handling covers only escapable punctuation, definition
+destinations require balanced unescaped parentheses, and a definition-like line
+cannot interrupt an existing paragraph. Lazy paragraph continuations preserve
+their containers unless an unindented paragraph-interrupting list marker opens
+a new block, thematic breaks and headings act as standalone block boundaries,
+setext underlines end the heading paragraph, and diagnostics follow source
+order. The property tests in `tests/test_skill_markdown_properties.py` also
+assert that fenced content is never scanned as prose, that prose block line
+maps match their source lines, and that references and diagnostics preserve
+source order. Add a real bundled file and reference it with one of the forms
+above.
 
 ______________________________________________________________________
 
