@@ -153,7 +153,11 @@ asking why until you reach a situation and an outcome.
 
 ### Goals and non-goals
 
-For goals:
+For GIST goals, check existing roadmap goals and their sources first. Ask only
+about remaining gaps, one question at a time:
+
+- "If that approach failed, what result would still be worth pursuing?"
+- "Who would notice the change, and what could they do differently?"
 
 - "What would the product have to do for you to consider it a
   success?"
@@ -175,6 +179,9 @@ reasonable reader would assume are in scope; never invent non-goals to make the
 lists comparable.
 
 ### Success criteria
+
+For each goal ID, ask what evidence would demonstrate the outcome even if the
+team chose a different approach. Keep unknown thresholds open.
 
 - "What signal tells you the job is being done?"
 - "Is that signal measurable, and if so, how?"

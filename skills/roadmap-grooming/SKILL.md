@@ -26,6 +26,29 @@ before this skill can be applied correctly. When installing a single skill,
 install `roadmap-doc` alongside `roadmap-grooming`; otherwise the required GIST
 grammar, roadmap format, dependency notation, and anti-patterns are missing.
 
+## Preserve GIST goals during grooming
+
+Read the ToR when present. Apply “Goal sources and provenance” in the companion
+conventions even when the roadmap predates GIST. A missing ToR never blocks
+grooming. Reuse local goals and sources, mark inferred goals provisional, and
+flag unsupported work without deleting it.
+
+Keep unsupported features and provisional outcomes visible outside committed
+phases. When an idea fails, check whether evidence supports its replacement
+before carrying any implementation tasks forward. Preserve excluded proposals
+with their sources and decision status.
+
+Before and after splitting, merging, moving, or retiring phases, compare the
+ideas and goal IDs they serve. Preserve valid links and validation evidence.
+Recheck each resulting hypothesis against its goals, non-goals, and success
+criteria. Flag newly uncovered goals and record deliberate deferrals. A failed
+idea leaves the goal open unless evidence settles it.
+
+When a ToR appears or changes, remap equivalent local references to accepted
+IDs, retaining the old mapping. Surface conflicts and preserve disputed work
+pending resolution. Refer proposals outside accepted scope to the person who
+can decide them before adding them as commitments.
+
 ## Why grooming is a distinct activity
 
 A roadmap built from a design document is coherent on day one. Under execution
@@ -152,6 +175,7 @@ it is cleared, and each item is a single trivial tweak with no seam behind it.
 
 Groom at these triggers, not on a timer:
 
+- Goal sources change, an idea fails, or a goal loses coverage.
 - A phase exceeds a handful of steps, or single-task steps start to accrue.
 - A capability task has landed inside a refactoring phase.
 - A run of uniformly small steps appears (sized to fit headings, not seams).
@@ -161,7 +185,7 @@ Groom at these triggers, not on a timer:
 A grooming pass: re-classify phases by kind; lift any buried capability work
 into the capability track; construct steps from the accumulated fragments
 (section 3); fold single-task steps; and confirm each phase's value statement
-matches its kind.
+matches its kind. Recheck goal coverage and resolve all goal references.
 
 ## Key constraints
 

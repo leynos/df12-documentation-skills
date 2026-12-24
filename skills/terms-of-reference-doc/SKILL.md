@@ -79,11 +79,12 @@ Read the following reference files as needed during the workflow:
 
 ## Contract with downstream skills
 
-Use stable IDs selectively for goals, hard constraints, success criteria,
-important assumptions, and open questions. Preserve existing IDs; a revision
-must not silently change their meaning. Record source revision, evidence
-status, decision owner, and affected downstream items as applicable. `[KNOWN]`
-means supported within its stated scope, not approved or immutable.
+Give each goal a stable ID. Use IDs selectively for hard constraints, success
+criteria, important assumptions, and open questions. Preserve existing IDs
+across revisions without silently changing their meaning. Record source
+revision, evidence status, decision owner, and affected downstream items as
+applicable. `[KNOWN]` means supported within its stated scope. It implies
+neither approval nor immutability.
 
 A completed draft does not authorize implementation. Hand off approved intent
 and unresolved decisions separately. `tech-design-doc` owns design choices;
@@ -254,11 +255,11 @@ The output document follows the structure in the next section. While drafting:
 - **Flag ADR candidates.** Decisions surfaced during elicitation that
   are hard to reverse — choice of regulatory framework, primary user segment,
   business model — warrant ADRs. Note them in the handoff section.
-- **Distinguish goals from outcomes.** A goal is what the product
-  attempts; an outcome is what the user experiences. Both belong, but in
-  different sections. "Reduce time-to-first-value to under five minutes" is an
-  outcome, not a goal. The corresponding goal might be "make the default
-  configuration usable without editing files."
+- **Separate goals, measures, and ideas.** A goal might be to help new users
+  reach their first useful result sooner. A possible success criterion is a
+  median time below five minutes under stated conditions. Whether automatic
+  configuration achieves that reduction is an idea for the roadmap. Keep the
+  goal even if that approach fails.
 - **Phrase non-goals as positives.** "We are not building X" is fine,
   but "X is out of scope; users seeking X should use Y" is more useful and
   prevents the non-goal from being relitigated.
@@ -435,9 +436,12 @@ Two subsections, with defensible boundaries rather than matching lengths:
 
 #### 6.1 Goals
 
-Verifiable outcomes the product attempts to deliver. Each goal should be
-falsifiable: a reasonable observer could check whether the product has achieved
-it.
+The ToR must define the Goals in GIST (Goals, Ideas, Steps, Tasks). Give each
+goal a stable project-local ID and describe a verifiable outcome for the people
+affected or a question the project aims to answer. In §7, link each goal to
+observable success criteria or identify the unresolved measure. If intent
+remains unclear, record an open question and keep the draft provisional. Never
+invent a goal to justify scheduled work.
 
 #### 6.2 Non-goals
 
@@ -608,10 +612,13 @@ reference.
 
 ### Relationship to `roadmap-doc`
 
-The roadmap derives its phase ideas — the falsifiable hypotheses each phase
-tests — from the terms of reference. A roadmap whose phases cannot be traced
-back to goals, non-goals, and success criteria in the terms of reference is
-sequencing work without a defensible rationale.
+Hand off goal IDs, acceptance status, non-goals, and success criteria to both
+roadmap skills. Each phase tests an Idea about how to advance one or more
+Goals. Several Ideas may serve the same Goal. The accepted ToR owns the goal
+definitions. The roadmap owns the hypotheses and their sequence.
+
+Both roadmap skills can proceed without a ToR. When introducing one later,
+reconcile existing goal references using `references/problem-contract.md`.
 
 ### Relationship to `docs/context.md`
 

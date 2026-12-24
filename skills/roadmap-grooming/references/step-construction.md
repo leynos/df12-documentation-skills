@@ -19,6 +19,14 @@ showed the pathology at a glance:
 Twenty-one of the 37 steps held a single task: tasks wearing step hats. The two
 dominant themes were the same idea fragmented, and the features were invisible.
 
+## Establish the goals before moving work
+
+Suppose this roadmap has no ToR. Its brief §2 explicitly asks maintainers to
+keep machine-readable results consistent across commands (`G1`). Reports of
+missed violations suggest a second goal, catching more violations (`G2`,
+provisional). Record both sources in the preamble. Keep any feature with
+unclear purpose visible for clarification.
+
 ## The construction
 
 ### 1. Gather and classify by kind
@@ -29,8 +37,11 @@ capability work is scattered among refactoring.
 
 ### 2. Lift capability into its own track
 
-Move the 3 feature steps into a new "Features and extensions" phase. They are
-no longer buried, and they are now valued by user outcome on their own axis.
+Lift all three feature candidates out of refactoring. Group the pack set and
+new pass in a proposed "Features and extensions" phase only if they share a
+supported outcome and hypothesis. Otherwise keep them visible for
+clarification. Record the detector separately with the reports of missed
+violations.
 
 ### 3. De-duplicate and align the refactor fragments by seam
 
@@ -67,8 +78,23 @@ the single-sourced code rather than to a copy it would then have to re-harden.
 ### 6. The result
 
 37 bucket-steps become about 7 honest steps — 5 single-source, 1 hardening, 1
-reconciliation — plus a real features phase. The roadmap now reads as intent
-rather than as an audit log.
+reconciliation — plus a separate capability track. The roadmap now reads as
+intent rather than as an audit log.
+
+## Check the resulting phases
+
+The consolidation phase serves `G1`. Its idea is that sharing projections will
+prevent commands from disagreeing about the same finding. Compare outputs on
+shared fixtures. A discrepancy challenges that idea even if every consolidation
+task has merged. The hardening step in that phase also serves `G1` by checking
+malformed inputs. Keep the detector proposal and its source outside committed
+phases until `G2` is confirmed and evidence supports the detector idea. Use
+previously missed cases to check whether a detector could close the gap.
+
+If a later accepted ToR names `G1` as `TOR-GOAL-004`, update the consolidation
+phase reference and retain the mapping. If it excludes new detectors, flag the
+conflict and preserve the proposal pending a scope decision. Continue grooming
+the unaffected phases.
 
 ## The cohesion gates in action
 
