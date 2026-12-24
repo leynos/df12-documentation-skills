@@ -1,4 +1,13 @@
-"""Recognize Markdown reference definitions and their continuation lines."""
+"""Recognize Markdown reference definitions and their continuation lines.
+
+Reference definitions are link-like destinations that bundled-reference scanning
+must still check without scanning their optional titles as prose. This module
+recognizes standalone and multiline definitions, including wrapped destinations
+and same-line or following-line titles, and reports their physical source lines.
+``tests/skill_markdown_block_scan.py`` uses it to keep definition lines and
+title lines in the block state, and ``tests/skill_markdown_references.py`` uses
+it to extract destinations from complete definitions.
+"""
 
 from __future__ import annotations
 

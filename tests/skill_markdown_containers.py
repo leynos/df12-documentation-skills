@@ -1,4 +1,13 @@
-"""Match and open Markdown block containers for the prose-block scanner."""
+"""Match and open Markdown block containers for the prose-block scanner.
+
+CommonMark block quotes and list items change the indentation and continuation
+context of the prose inside them. This module matches a line against the open
+containers and opens any new containers, so that
+``tests/skill_markdown_block_scan.py`` can exclude indented code and fenced
+examples while scanning prose blocks for bundled references. Container matching
+keeps list indentation relative to its parent container and treats block quote
+markers with CommonMark tab stops and one optional padding column.
+"""
 
 from __future__ import annotations
 
