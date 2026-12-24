@@ -314,6 +314,74 @@ new page text. Run the scenarios again after a change of that kind.
 
 ______________________________________________________________________
 
+## Bundled skill references
+
+`tests/test_skill_bundled_references.py` checks the paths that skill Markdown
+uses to name bundled files, using the scanner in
+`tests/skill_bundled_reference_scan.py`, the block scanner in
+`tests/skill_markdown_block_scan.py`, the indentation and fence helpers in
+`tests/skill_markdown_indentation.py`, the inline parser in
+`tests/skill_markdown_references.py`, and the destination parser in
+`tests/skill_markdown_destinations.py`. No skill may contain the
+installation-specific `/mnt/skills/` prefix.
+
+The supported bundled reference forms are:
+
+- Inline code that starts with `references/`, `assets/`, `scripts/`, or
+  `templates/` resolves from the owning skill directory, so
+  `references/conventions.md` names a file beside that skill's `SKILL.md`.
+- Inline code `SKILL.md` resolves to the owning skill's manifest.
+- Inline code or a Markdown link destination that starts with `../` or `./`
+  resolves from the source document's directory. A companion-skill reference
+  such as `../roadmap-doc/references/conventions.md` must resolve inside
+  `skills/`; paths escaping `skills/` are treated as project references rather
+  than bundled files.
+- Inline and reference-style Markdown link destinations resolve from the source
+  document's directory. Unbracketed link destinations may contain balanced
+  parentheses, and destinations may contain escaped parentheses; link labels
+  may contain escaped or nested brackets and code spans. Markdown link
+  destinations are percent-decoded after their fragment is split, while inline
+  code paths remain literal, including any `#` character; image destinations
+  nested inside a link label are checked too. Code spans inside a link label
+  and link-shaped text inside an inline code span are not treated as links.
+
+The check joins consecutive prose lines into paragraphs, so wrapped links and
+code spans are parsed as one unit, with code-span line breaks normalized to
+spaces and one surrounding space removed. It reports the source path, line
+number, reference, and missing target. Fenced code blocks, including fenced
+blocks inside block quotes or list items, indented code blocks, project output
+paths, URLs, and the explicitly external ExecPlan template referred to by the
+installed `execplans` skill are excluded; a bundled reference must name an
+existing file. List and block-quote containers preserve their nesting and
+continuation context, indentation code may start the first block inside a
+container, list indentation is measured relative to its enclosing container,
+list marker padding follows CommonMark rules, block quote markers consume one
+optional padding column after tab expansion, indentation columns use
+four-column tab stops, reference definitions may wrap before their destination
+or place a single-line or multiline title on the same or a following line, a
+definition title line ends the definition so following indented code stays
+excluded, an invalid or incomplete optional title leaves the completed
+definition intact and is scanned as prose, an invalid or incomplete definition
+candidate keeps its paragraph active so following indented prose is scanned, a
+parenthesized title closes at its first unescaped closing parenthesis, a fence
+opener ends a pending definition, fences, blank lines, definitions and link
+syntax accept only space, tab and line-ending whitespace, closing fences accept
+only space and tab trailing whitespace, non-breaking spaces are content rather
+than syntax whitespace, angle destinations cannot contain unescaped angle
+brackets or line endings, escape handling covers only escapable punctuation,
+unbracketed definition destinations require balanced unescaped parentheses, and
+a definition-like line cannot interrupt an existing paragraph. Lazy paragraph
+continuations preserve their containers unless an unindented
+paragraph-interrupting list marker opens a new block, thematic breaks and
+headings act as standalone block boundaries, setext underlines end the heading
+paragraph, and diagnostics follow source order. The property tests in
+`tests/test_skill_markdown_properties.py` also assert that fenced content is
+never scanned as prose, that prose block line maps match their source lines,
+and that references and diagnostics preserve source order. Add a real bundled
+file and reference it with one of the forms above.
+
+______________________________________________________________________
+
 ## CmdMox test doubles
 
 CmdMox supplies the command doubles used by
