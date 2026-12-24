@@ -13,11 +13,11 @@ if TYPE_CHECKING:
     from skill_markdown_block_scan import _ProseLine
 
 _DEFINITION_HEAD = re.compile(
-    r"^[ \t]{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:[ \t\n]*"
-    r"(?P<destination><[^>\n]+>|\S+)(?P<rest>.*)$",
+    r"^[ \t]{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:\s*"
+    r"(?P<destination><[^>\n]+>|[^ \t\n\r\f\v]+)(?P<rest>.*)$",
     re.DOTALL,
 )
-_DEFINITION_OPENER = re.compile(r"^[ \t]{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:[ \t]*$")
+_DEFINITION_OPENER = re.compile(r"^[ \t]{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:\s*$")
 _TITLE_OPENERS = {'"': '"', "'": "'", "(": ")"}
 _TITLE_CLOSERS = frozenset(_TITLE_OPENERS.values())
 _COMPLETE = "complete"
@@ -150,7 +150,7 @@ def advance_definition(
         line belongs to a reference definition. A completed definition with a
         title returns ``(None, True)`` so the next line starts a new block.
     """
-    if not text.strip():
+    if not text.strip(" \t"):
         return None, False
     candidate = text if previous is None else f"{previous}\n{text}"
     state, _ = _definition_status(candidate)
@@ -175,7 +175,7 @@ def _starts_definition(text: str) -> bool:
 
 def _starts_title(text: str) -> bool:
     """Return whether a line begins a reference-definition title."""
-    return text.lstrip()[:1] in _TITLE_OPENERS
+    return text.lstrip(" \t\n")[:1] in _TITLE_OPENERS
 
 
 def _strip_list_marker(text: str) -> str:
@@ -194,12 +194,12 @@ def _definition_status(text: str) -> tuple[str, int]:
     if head is None:
         return _INVALID, -1
     rest = head.group("rest")
-    if not rest.strip():
+    if not rest.strip(" \t\n"):
         return _COMPLETE_NO_TITLE, -1
-    if not rest[:1].isspace() or not _starts_title(rest):
+    if rest[:1] not in " \t\n" or not _starts_title(rest):
         return _INVALID, -1
     title_offset = len(head.group("destination"))
-    state = _title_status(rest.lstrip())
+    state = _title_status(rest.lstrip(" \t\n"))
     if state == _INVALID:
         return _INVALID, -1
     return state, title_offset
@@ -223,7 +223,7 @@ def _scan_title(text: str, opener: str, closer: str) -> str:
             position += 2
             continue
         if char == closer and not _is_inner_parenthesis(text, position, opener):
-            tail = text[position + 1 :].strip()
+            tail = text[position + 1 :].strip(" \t\n")
             return _COMPLETE if not tail else _INVALID
         if opener == "(" and char == "(":
             return _INVALID
@@ -233,7 +233,7 @@ def _scan_title(text: str, opener: str, closer: str) -> str:
 
 def _is_inner_parenthesis(text: str, position: int, opener: str) -> bool:
     """Return whether a closing parenthesis is followed by another one."""
-    return opener == "(" and text[position + 1 :].lstrip().startswith(")")
+    return opener == "(" and text[position + 1 :].lstrip(" \t\n").startswith(")")
 
 
 def _definition_continuation(
@@ -245,7 +245,7 @@ def _definition_continuation(
     if position >= len(items):
         return None
     following = items[position]
-    if following is None or not following.text.strip():
+    if following is None or not following.text.strip(" \t"):
         return None
     if following.starts_list_item or following.quote_depth != first.quote_depth:
         return None

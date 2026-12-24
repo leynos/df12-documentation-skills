@@ -81,7 +81,7 @@ class _MatchContext(NamedTuple):
 
 def _is_lazy_paragraph_line(text: str) -> bool:
     """Return whether text can lazily continue a container paragraph."""
-    if not text.strip() or _HEADING.match(text):
+    if not text.strip(" \t") or _HEADING.match(text):
         return False
     if _THEMATIC_BREAK.match(text):
         return False
@@ -154,7 +154,7 @@ def _match_container(
         base += _column_width_at(match.group(), base)
         context.matched.append(container)
         return _normalize_leading_tabs(remaining[match.end() :], base), base
-    if not remaining.strip():
+    if not remaining.strip(" \t"):
         context.matched.append(container)
         return remaining, base
     if _leading_width(remaining) >= container.column:

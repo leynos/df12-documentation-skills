@@ -83,7 +83,7 @@ def scan_prose_blocks(
     index = 0
     while index < len(items):
         item = items[index]
-        if item is None or not item.text.strip():
+        if item is None or not item.text.strip(" \t"):
             _flush_block(blocks, block_lines)
             quote_depth = None
             index += 1
@@ -207,7 +207,7 @@ def _process_line(
     )
     if state.indented_code and _continues_indented_code(match.remaining):
         return state._replace(containers=match.containers), None
-    if not match.remaining.strip():
+    if not match.remaining.strip(" \t"):
         return _block_state(match.containers), _ProseLine(
             number,
             "",
@@ -368,7 +368,7 @@ def _unfenced_lines(
 
 def _continues_indented_code(text: str) -> bool:
     """Return whether a line continues an indented code block."""
-    return not text.strip() or _is_indented_code(text)
+    return not text.strip(" \t") or _is_indented_code(text)
 
 
 def _starts_indented_code(text: str, *, paragraph_active: bool) -> bool:
@@ -383,7 +383,7 @@ def _opens_paragraph(
     lazy: bool = False,
 ) -> bool:
     """Return whether a nonblank line opens or continues a paragraph."""
-    if not text.strip() or _HEADING.match(text):
+    if not text.strip(" \t") or _HEADING.match(text):
         return False
     if _THEMATIC_BREAK.match(text):
         return False
@@ -394,7 +394,7 @@ def _opens_paragraph(
 
 def _is_indented_code(text: str) -> bool:
     """Return whether a nonblank line is indented as a code block."""
-    if not text.strip():
+    if not text.strip(" \t"):
         return False
     return _leading_width(text) >= _CODE_INDENT
 

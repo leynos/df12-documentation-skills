@@ -75,7 +75,7 @@ def _bare_destination_step(line: str, position: int, depth: int) -> tuple[int, i
     char = line[position]
     if char == "\\":
         return position + 2, depth
-    if char.isspace() or ord(char) < _CONTROL_CHAR_LIMIT:
+    if char in " \t\n\r\f\v" or ord(char) < _CONTROL_CHAR_LIMIT:
         return -1, depth
     delta = _PAREN_DELTAS.get(char, 0)
     if not delta:

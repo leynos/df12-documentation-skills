@@ -902,3 +902,58 @@ def test_non_breaking_space_after_fence_does_not_close_fence(
     ) == [
         _report_expected("references/absent-after.md", line=5),
     ], "non-breaking space after fence closed the fenced block early"
+
+
+def test_non_breaking_space_before_title_leaves_definition_without_title(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A non-breaking-spaced quoted line is prose, not a definition title."""
+    report = missing_report(
+        markdown=(
+            "[guide]: references/absent.md\n"
+            '\u00a0"See `references/title-only.md`"\n'
+            "Read [guide].\n"
+        ),
+    )
+
+    assert report == [
+        _report_expected("references/absent.md", line=1),
+        _report_expected("references/title-only.md", line=2),
+    ], "non-breaking space before a title hid the definition or the prose path"
+
+
+def test_non_breaking_space_after_title_text_is_scanned_as_prose(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """Trailing non-breaking space invalidates a same-line title."""
+    _assert_missing(
+        missing_report,
+        '[guide]: references/guide.md "See `references/title-only.md`"\u00a0\n'
+        "Read [guide].\n",
+        _report_expected("references/title-only.md", line=1),
+        "non-breaking space after a title hid the prose path",
+    )
+
+
+def test_non_breaking_space_line_ends_indented_code(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A non-breaking-space line is prose, not a blank line in indented code."""
+    _assert_missing(
+        missing_report,
+        "    Read `references/example.md`.\n\u00a0\n    Read `references/absent.md`.\n",
+        _report_expected("references/absent.md", line=3),
+        "non-breaking-space line did not end indented code",
+    )
+
+
+def test_non_breaking_space_after_definition_colon_is_checked(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A non-breaking space after the colon still separates the destination."""
+    _assert_missing(
+        missing_report,
+        "[guide]:\u00a0references/absent.md\n\n[guide]\n",
+        _report_expected("references/absent.md", line=1),
+        "non-breaking space after the definition colon hid the destination",
+    )
