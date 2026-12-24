@@ -173,6 +173,23 @@ def _starts_definition(text: str) -> bool:
     )
 
 
+def _valid_definition_destination(destination: str) -> bool:
+    """Return whether a definition destination has valid form."""
+    if destination.startswith("<"):
+        return destination.endswith(">") and not destination[1:-1].startswith("<")
+    return _parentheses_balanced(destination)
+
+
+def _parentheses_balanced(text: str) -> bool:
+    """Return whether parentheses in text are balanced and never negative."""
+    depth = 0
+    for char in text:
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        if depth < 0:
+            return False
+    return depth == 0
+
+
 def _starts_title(text: str) -> bool:
     """Return whether a line begins a reference-definition title."""
     return text.lstrip(" \t\n")[:1] in _TITLE_OPENERS
@@ -191,14 +208,21 @@ def _definition_status(text: str) -> tuple[str, int]:
     if _DEFINITION_OPENER.match(text):
         return _PARTIAL, -1
     head = _DEFINITION_HEAD.match(text)
-    if head is None:
+    if head is None or not _valid_definition_destination(head.group("destination")):
         return _INVALID, -1
     rest = head.group("rest")
     if not rest.strip(" \t\n"):
         return _COMPLETE_NO_TITLE, -1
+    return _title_definition_status(
+        rest,
+        len(head.group("destination")),
+    )
+
+
+def _title_definition_status(rest: str, title_offset: int) -> tuple[str, int]:
+    """Return the definition state for text with trailing title content."""
     if rest[:1] not in " \t\n" or not _starts_title(rest):
         return _INVALID, -1
-    title_offset = len(head.group("destination"))
     state = _title_status(rest.lstrip(" \t\n"))
     if state == _INVALID:
         return _INVALID, -1

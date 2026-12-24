@@ -997,3 +997,27 @@ def test_multiline_angle_destination_is_not_a_link(
         _report_expected("references/absent.md", line=2),
         "multiline angle destination hid the inner link or reported the outer path",
     )
+
+
+def test_backslash_space_does_not_hide_inner_link(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A backslash before a space does not escape it in a destination."""
+    _assert_missing(
+        missing_report,
+        "See [bad](references/example\\ [real](references/absent.md)).\n",
+        _report_expected("references/absent.md", line=1),
+        "backslash-space destination hid the inner missing link",
+    )
+
+
+def test_unbalanced_parentheses_in_definition_destination_is_invalid(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A definition destination with unbalanced parentheses is not a definition."""
+    assert (
+        missing_report(
+            markdown="[guide]: references/absent(broken.md\n\n[guide]\n",
+        )
+        == []
+    ), "unbalanced definition destination was accepted as a definition"

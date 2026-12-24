@@ -9,9 +9,11 @@ from __future__ import annotations
 import html
 import html.entities
 import re
+import string
 
 _CONTROL_CHAR_LIMIT = 0x20
 _ASCII_WHITESPACE = " \t\n\v\f\r"
+_ESCAPABLE_PUNCTUATION = frozenset(string.punctuation)
 _TITLE_PATTERNS = {
     '"': re.compile(r'\\.|["]'),
     "'": re.compile(r"\\.|[']"),
@@ -75,7 +77,9 @@ def _bare_destination_step(line: str, position: int, depth: int) -> tuple[int, i
     """Return the next position and parenthesis depth within a destination."""
     char = line[position]
     if char == "\\":
-        return position + 2, depth
+        if line[position + 1 : position + 2] in _ESCAPABLE_PUNCTUATION:
+            return position + 2, depth
+        return position + 1, depth
     if char in _ASCII_WHITESPACE or ord(char) < _CONTROL_CHAR_LIMIT:
         return -1, depth
     delta = _PAREN_DELTAS.get(char, 0)
