@@ -21,9 +21,9 @@ from skill_markdown_indentation import (
     _fence_match,
     _leading_width,
     _list_content_indent,
+    _list_item_blocked,
+    _list_item_can_interrupt_paragraph,
     _list_item_content,
-    _marker_can_interrupt_paragraph,
-    _marker_is_blocked,
     _normalize_leading_tabs,
     _strip_columns,
 )
@@ -31,6 +31,7 @@ from skill_markdown_indentation import (
 _QUOTE_INDENT_LIMIT = 3
 _HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
 _THEMATIC_BREAK = re.compile(r"^ {0,3}(?P<char>[-*_])(?:[ \t]*(?P=char)){2,}[ \t]*$")
+_SETEXT_UNDERLINE = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
 
 
 class _Container(NamedTuple):
@@ -48,6 +49,7 @@ class _LineMatch(NamedTuple):
     allow_any_marker: bool
     column: int
     lazy: bool = False
+    paragraph_active: bool = False
 
 
 class _OpenedLine(NamedTuple):
@@ -94,9 +96,14 @@ def _is_lazy_paragraph_line(text: str) -> bool:
         return False
     if _THEMATIC_BREAK.match(text):
         return False
-    if _starts_paragraph_interrupting_list(text):
+    if _starts_list_marker(text):
         return False
     return _match_quote_marker(text, 0) is None and _fence_match(text) is None
+
+
+def _starts_list_marker(text: str) -> bool:
+    """Return whether text begins a list marker at list-opening indentation."""
+    return _leading_width(text) < _CODE_INDENT and _LIST_ITEM.match(text) is not None
 
 
 def _starts_paragraph_interrupting_list(text: str) -> bool:
@@ -104,7 +111,16 @@ def _starts_paragraph_interrupting_list(text: str) -> bool:
     item = _LIST_ITEM.match(text)
     if item is None or _leading_width(text) >= _CODE_INDENT:
         return False
-    return _marker_can_interrupt_paragraph(item.group("marker"))
+    return _list_item_can_interrupt_paragraph(item)
+
+
+def _starts_block_boundary(text: str, *, lazy: bool = False) -> bool:
+    """Return whether text starts a block that ends a pending definition."""
+    if _HEADING.match(text) or _THEMATIC_BREAK.match(text):
+        return True
+    if _fence_match(text) is not None:
+        return True
+    return not lazy and _SETEXT_UNDERLINE.match(text) is not None
 
 
 def _match_containers(
@@ -136,6 +152,7 @@ def _match_containers(
         remaining,
         allow_any_marker=False,
         column=base,
+        paragraph_active=paragraph_active,
     )
 
 
@@ -212,6 +229,7 @@ def _match_container(
         allow_any_marker=False,
         column=base,
         lazy=lazy,
+        paragraph_active=lazy,
     )
 
 
@@ -251,6 +269,7 @@ def _mismatched_quote(
             allow_any_marker=False,
             column=mismatch.column,
             lazy=True,
+            paragraph_active=True,
         )
     return _LineMatch(
         tuple(mismatch.matched),
@@ -273,9 +292,8 @@ def _open_list_item(
     item = _LIST_ITEM.match(text)
     if item is None:
         return None
-    marker = item.group("marker")
-    if _marker_is_blocked(
-        marker,
+    if _list_item_blocked(
+        item,
         paragraph_active=paragraph_active,
         allow_any_marker=allow_any_marker,
     ):

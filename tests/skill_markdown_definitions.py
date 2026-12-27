@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from skill_markdown_containers import _starts_block_boundary
 from skill_markdown_destinations import _ESCAPABLE_PUNCTUATION
 from skill_markdown_indentation import _LIST_ITEM
 
@@ -217,7 +218,7 @@ def _strip_list_marker(text: str) -> str:
     item = _LIST_ITEM.match(text)
     if item is None:
         return text
-    return item.group("rest")
+    return item.group("rest") or ""
 
 
 def _definition_status(text: str) -> tuple[str, int]:
@@ -284,5 +285,7 @@ def _definition_continuation(
     if following is None or not following.text.strip(" \t"):
         return None
     if following.starts_list_item or following.quote_depth != first.quote_depth:
+        return None
+    if _starts_block_boundary(following.text, lazy=following.lazy):
         return None
     return following

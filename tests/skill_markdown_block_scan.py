@@ -7,11 +7,11 @@ and container boundaries such as lists and block quotes are excluded.
 
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING, NamedTuple
 
 from skill_markdown_containers import (
     _HEADING,
+    _SETEXT_UNDERLINE,
     _THEMATIC_BREAK,
     _Container,
     _LineMatch,
@@ -20,6 +20,7 @@ from skill_markdown_containers import (
     _OpenContext,
     _OpenedLine,
     _quote_depth,
+    _starts_block_boundary,
 )
 from skill_markdown_definitions import (
     advance_definition,
@@ -34,6 +35,7 @@ from skill_markdown_indentation import (
 )
 
 if TYPE_CHECKING:
+    import re
     from collections.abc import Sequence
 
 
@@ -56,9 +58,6 @@ class _BlockState(NamedTuple):
     indented_code: bool
     paragraph_active: bool
     definition: str | None = None
-
-
-_SETEXT_UNDERLINE = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
 
 
 def scan_prose_blocks(
@@ -200,10 +199,11 @@ def _process_line(
         state, consumed = _fence_step(line, state, state.fence)
         if consumed:
             return state, None
+    paragraph_active = state.paragraph_active or state.definition is not None
     match = _match_containers(
         line,
         state.containers,
-        paragraph_active=state.paragraph_active,
+        paragraph_active=paragraph_active,
     )
     if state.indented_code and _continues_indented_code(match.remaining):
         return state._replace(containers=match.containers), None
@@ -218,7 +218,7 @@ def _process_line(
         match.remaining,
         _OpenContext(
             match.containers,
-            state.paragraph_active,
+            match.paragraph_active,
             match.allow_any_marker,
             match.column,
         ),
@@ -233,7 +233,11 @@ def _opened_state(
     state: _BlockState,
 ) -> tuple[_BlockState, _ProseLine | None]:
     """Return block state and prose line for an opened line."""
-    carried, paragraph_continues, is_definition = _carry_definition(state, opened)
+    carried, paragraph_continues, is_definition = _carry_definition(
+        state,
+        opened,
+        lazy=match.lazy,
+    )
     if is_definition:
         return _definition_state(opened.containers, carried), _prose_line(
             number,
@@ -269,6 +273,8 @@ def _opened_state(
 def _carry_definition(
     state: _BlockState,
     opened: _OpenedLine,
+    *,
+    lazy: bool = False,
 ) -> tuple[str | None, bool, bool]:
     """Return carried definition text, paragraph continuation and line role."""
     paragraph_continues = (
@@ -278,7 +284,7 @@ def _carry_definition(
     )
     if state.definition is None or opened.opened_container:
         return None, paragraph_continues, False
-    if _fence_match(opened.text) is not None:
+    if _starts_block_boundary(opened.text, lazy=lazy):
         return None, paragraph_continues, False
     carried, consumed, paragraph_continues = advance_definition(
         state.definition,

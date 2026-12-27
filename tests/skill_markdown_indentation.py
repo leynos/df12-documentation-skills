@@ -14,8 +14,8 @@ _CODE_INDENT = 4
 _BACKTICK = "`"
 _FENCE = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})(?P<rest>.*)$")
 _LIST_ITEM = re.compile(
-    r"^(?P<prefix>(?P<indent>[ \t]*)(?P<marker>[-+*]|\d{1,9}[.)])"
-    r"(?P<gap>[ \t]+))(?P<rest>.*)$"
+    r"^(?P<prefix>(?P<indent>[ \t]*)(?P<marker>[-+*]|\d{1,9}[.)]))"
+    r"(?:(?P<gap>[ \t]+)(?P<rest>.*))?$"
 )
 
 
@@ -74,10 +74,17 @@ def _strip_columns(line: str, columns: int, base: int = 0) -> str:
 
 def _gap_width(item: re.Match[str], base: int) -> int:
     """Return the display width of whitespace after a list marker."""
+    gap = item.group("gap")
+    if gap is None:
+        return 0
     prefix = item.group("indent") + item.group("marker")
     marker_end = base + _column_width_at(prefix, base)
-    gap = item.group("gap")
     return _column_width_at(gap, marker_end)
+
+
+def _list_item_rest(item: re.Match[str]) -> str:
+    """Return the item text after a list marker and its gap."""
+    return item.group("rest") or ""
 
 
 def _list_content_indent(item: re.Match[str], base: int) -> int:
@@ -85,7 +92,7 @@ def _list_content_indent(item: re.Match[str], base: int) -> int:
     prefix = item.group("indent") + item.group("marker")
     marker_end = base + _column_width_at(prefix, base)
     padding = _gap_width(item, base)
-    if padding > _CODE_INDENT:
+    if not _list_item_rest(item) or padding > _CODE_INDENT:
         padding = 1
     return marker_end + padding
 
@@ -93,9 +100,12 @@ def _list_content_indent(item: re.Match[str], base: int) -> int:
 def _list_item_content(item: re.Match[str], base: int) -> str:
     """Return the content after a list marker and its effective padding."""
     padding = _gap_width(item, base)
+    rest = _list_item_rest(item)
+    if not rest:
+        return ""
     if padding > _CODE_INDENT:
-        return " " * (padding - 1) + item.group("rest")
-    return item.group("rest")
+        return " " * (padding - 1) + rest
+    return rest
 
 
 def _marker_number(marker: str) -> int | None:
@@ -111,16 +121,28 @@ def _marker_can_interrupt_paragraph(marker: str) -> bool:
     return number is None or number == 1
 
 
-def _marker_is_blocked(
-    marker: str,
+def _list_item_is_empty(item: re.Match[str]) -> bool:
+    """Return whether a list item has no content after its marker."""
+    return not _list_item_rest(item)
+
+
+def _list_item_can_interrupt_paragraph(item: re.Match[str]) -> bool:
+    """Return whether a list item can interrupt an open paragraph."""
+    if _list_item_is_empty(item):
+        return False
+    return _marker_can_interrupt_paragraph(item.group("marker"))
+
+
+def _list_item_blocked(
+    item: re.Match[str],
     *,
     paragraph_active: bool,
     allow_any_marker: bool,
 ) -> bool:
-    """Return whether a list marker cannot open a new list item here."""
+    """Return whether a paragraph blocks a new list item here."""
     if not paragraph_active or allow_any_marker:
         return False
-    return not _marker_can_interrupt_paragraph(marker)
+    return not _list_item_can_interrupt_paragraph(item)
 
 
 def _fence_match(text: str) -> re.Match[str] | None:

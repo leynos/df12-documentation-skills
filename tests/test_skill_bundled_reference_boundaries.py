@@ -1,0 +1,223 @@
+"""Contract: block boundaries for pending definitions and empty list items.
+
+Pending reference definitions end at CommonMark block starts, bare list markers
+are valid empty items, and empty items cannot interrupt active paragraphs.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import pytest
+from skill_reference_support import (
+    assert_missing as _assert_missing,
+)
+from skill_reference_support import (
+    report_expected as _report_expected,
+)
+from skill_reference_support import (
+    report_factory,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+
+@pytest.fixture
+def missing_report(tmp_path: Path) -> Callable[..., list[str]]:
+    """Return a factory that reports problems for a fixture skill tree."""
+    return report_factory(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "boundary",
+    ["# Heading", "***", "---", "===", "- "],
+    ids=["heading", "asterisk-break", "dash-break", "equals-setext", "dash-item"],
+)
+def test_pending_definition_ends_at_block_boundary(
+    missing_report: Callable[..., list[str]],
+    boundary: str,
+) -> None:
+    """A block start ends a pending title and scans the following line."""
+    _assert_missing(
+        missing_report,
+        (
+            '[guide]: references/guide.md "Unclosed\n'
+            f"{boundary}\n"
+            "Read `references/absent.md`.\n"
+            '"\n'
+        ),
+        _report_expected("references/absent.md", line=3),
+        "pending definition absorbed a block boundary",
+    )
+
+
+@pytest.mark.parametrize(
+    "boundary",
+    ["# Heading", "***", "---", "===", "- "],
+    ids=["heading", "asterisk-break", "dash-break", "equals-setext", "dash-item"],
+)
+def test_definition_opener_ends_at_block_boundary(
+    missing_report: Callable[..., list[str]],
+    boundary: str,
+) -> None:
+    """A block start ends a pending opener and scans the following line."""
+    _assert_missing(
+        missing_report,
+        f"[guide]:\n{boundary}\nRead `references/absent.md`.\n",
+        _report_expected("references/absent.md", line=3),
+        "definition opener absorbed a block boundary",
+    )
+
+
+@pytest.mark.parametrize(
+    ("prefix", "boundary"),
+    [
+        ("> ", "> # Heading"),
+        ("> ", "> ***"),
+        ("> ", "> ---"),
+        ("> ", "> ==="),
+        ("> ", "> - "),
+        ("> ", "# Heading"),
+        ("> ", "***"),
+        ("> ", "---"),
+    ],
+    ids=[
+        "quoted-heading",
+        "quoted-asterisk-break",
+        "quoted-dash-break",
+        "quoted-equals-setext",
+        "quoted-dash-item",
+        "lazy-heading",
+        "lazy-asterisk-break",
+        "lazy-dash-break",
+    ],
+)
+def test_pending_quoted_definition_ends_at_explicit_or_lazy_boundary(
+    missing_report: Callable[..., list[str]],
+    prefix: str,
+    boundary: str,
+) -> None:
+    """A quoted or lazy block start ends a quoted pending definition."""
+    follow = f"{prefix}Read `references/absent.md`.\n"
+    _assert_missing(
+        missing_report,
+        (f'{prefix}[guide]: references/guide.md "Unclosed\n{boundary}\n{follow}'),
+        _report_expected("references/absent.md", line=3),
+        "quoted pending definition absorbed a block boundary",
+    )
+
+
+def test_quoted_continuation_and_lazy_setext_preserve_title(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """Ordinary quoted continuation and lazy underline keep a valid title."""
+    _assert_missing(
+        missing_report,
+        ('> [guide]: references/absent.md "Unclosed\n> continued\n> "\n\n[guide]\n'),
+        _report_expected("references/absent.md", line=1),
+        "quoted continuation was mistaken for a block boundary",
+    )
+    _assert_missing(
+        missing_report,
+        ('> [guide]: references/absent.md "Unclosed\n===\n> "\n\n[guide]\n'),
+        _report_expected("references/absent.md", line=1),
+        "lazy setext underline ended a quoted definition title",
+    )
+
+
+def test_multiline_title_without_boundary_stays_definition(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """Indented underline and continuation lines remain title text."""
+    _assert_missing(
+        missing_report,
+        ('[guide]: references/absent.md "Unclosed\n    ===\ncontinued\n"\n\n[guide]\n'),
+        _report_expected("references/absent.md", line=1),
+        "multiline definition title crossed a non-boundary line",
+    )
+
+
+@pytest.mark.parametrize(
+    ("marker", "indent"),
+    [("-", "      "), ("1.", "       ")],
+    ids=["bullet", "ordered"],
+)
+def test_bare_marker_opens_empty_item_before_indented_code(
+    missing_report: Callable[..., list[str]],
+    marker: str,
+    indent: str,
+) -> None:
+    """A bare list marker makes a six-space continuation indented code."""
+    assert (
+        missing_report(
+            markdown=f"{marker}\n{indent}Read `references/example.md`.\n",
+        )
+        == []
+    ), "bare marker did not open a list item before indented code"
+
+
+def test_bare_marker_keeps_item_prose_visible(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A five-space continuation after a bare marker is item prose."""
+    _assert_missing(
+        missing_report,
+        "-\n     Read `references/absent.md`.\n",
+        _report_expected("references/absent.md", line=2),
+        "bare marker hid item prose",
+    )
+
+
+def test_non_marker_with_hyphen_prefix_is_prose(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A hyphenated word is not a list marker, so its continuation is prose."""
+    _assert_missing(
+        missing_report,
+        "-word\n      Read `references/absent.md`.\n",
+        _report_expected("references/absent.md", line=2),
+        "hyphenated word was mistaken for a list marker",
+    )
+
+
+def test_empty_sibling_item_keeps_indented_code_excluded(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An empty sibling marker opens an item whose continuation is code."""
+    assert (
+        missing_report(
+            markdown="* item\n* \n      Read `references/example.md`.\n",
+        )
+        == []
+    ), "empty sibling marker did not keep indented code excluded"
+
+
+@pytest.mark.parametrize(
+    "marker",
+    ["* ", "+ ", "1. ", "2. ", "*", "1."],
+)
+def test_empty_marker_cannot_interrupt_active_paragraph(
+    missing_report: Callable[..., list[str]],
+    marker: str,
+) -> None:
+    """An empty marker splits no paragraph, so the reference stays visible."""
+    _assert_missing(
+        missing_report,
+        f"Example: `text\n{marker}\n` and `references/absent.md`.\n",
+        _report_expected("references/absent.md", line=3),
+        "empty marker interrupted an active paragraph",
+    )
+
+
+def test_empty_marker_at_block_start_still_opens_list(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An empty marker at a block start opens a list before following prose."""
+    _assert_missing(
+        missing_report,
+        "-\nRead `references/absent.md`.\n",
+        _report_expected("references/absent.md", line=2),
+        "empty marker at block start did not leave following prose visible",
+    )

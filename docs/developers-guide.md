@@ -329,7 +329,8 @@ The supported bundled reference forms are:
 
 - Inline code that starts with `references/`, `assets/`, `scripts/`, or
   `templates/` resolves from the owning skill directory, so
-  `references/conventions.md` names a file beside that skill's `SKILL.md`.
+  `references/conventions.md` names a file in that skill's `references/`
+  directory.
 - Inline code `SKILL.md` resolves to the owning skill's manifest.
 - Inline code or a Markdown link destination that starts with `../` or `./`
   resolves from the source document's directory. A companion-skill reference
@@ -355,16 +356,18 @@ installed `execplans` skill are excluded; a bundled reference must name an
 existing file. List and block-quote containers preserve their nesting and
 continuation context, indentation code may start the first block inside a
 container, list indentation is measured relative to its enclosing container,
-list marker padding follows CommonMark rules, block quote markers consume one
-optional padding column after tab expansion, indentation columns use
-four-column tab stops, reference definitions may wrap before their destination
-or place a single-line or multiline title on the same or a following line, a
-definition title line ends the definition so following indented code stays
-excluded, an invalid or incomplete optional title leaves the completed
-definition intact and is scanned as prose, an invalid or incomplete definition
-candidate keeps its paragraph active so following indented prose is scanned, a
-parenthesized title closes at its first unescaped closing parenthesis, a fence
-opener ends a pending definition, fences, blank lines, definitions and link
+list marker padding follows CommonMark rules, bare list markers open empty
+items, empty items cannot interrupt an existing paragraph, block quote markers
+consume one optional padding column after tab expansion, indentation columns
+use four-column tab stops, reference definitions may wrap before their
+destination or place a single-line or multiline title on the same or a
+following line, a definition title line ends the definition so following
+indented code stays excluded, an invalid or incomplete optional title leaves
+the completed definition intact and is scanned as prose, an invalid or
+incomplete definition candidate keeps its paragraph active so following
+indented prose is scanned, a parenthesized title closes at its first unescaped
+closing parenthesis, a fence opener, heading, thematic break or non-lazy setext
+underline ends a pending definition, fences, blank lines, definitions and link
 syntax accept only space, tab and line-ending whitespace, closing fences accept
 only space and tab trailing whitespace, non-breaking spaces are content rather
 than syntax whitespace, angle destinations cannot contain unescaped angle
