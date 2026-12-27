@@ -175,12 +175,22 @@ def test_markdown_link_destinations_handle_parentheses(
             "See [a [b] c](references/absent-nested.md).\n",
             "references/absent-nested.md",
         ),
+        (
+            'See [<span title="]">guide</span>](references/absent-html.md).\n',
+            "references/absent-html.md",
+        ),
+        (
+            "See [a <!-- ] --> b](references/absent-comment.md).\n",
+            "references/absent-comment.md",
+        ),
         ("Example: `[guide](references/absent-control.md)`.\n", None),
     ],
     ids=[
         "escaped-bracket",
         "code-span-bracket",
         "nested-bracket",
+        "html-attribute-bracket",
+        "html-comment-bracket",
         "inline-code-control",
     ],
 )
@@ -189,7 +199,7 @@ def test_markdown_link_labels_handle_brackets_and_code(
     markdown: str,
     missing: str | None,
 ) -> None:
-    """Link labels may contain escapes, code spans, or nested brackets."""
+    """Link labels may contain escapes, code spans, HTML tags, or brackets."""
     report = missing_report(markdown=markdown)
     expected = [] if missing is None else [_report_expected(missing)]
     assert report == expected, "link label bracket handling was incorrect"
@@ -288,6 +298,32 @@ def test_missing_image_inside_link_label_is_reported(
     )
 
 
+def test_nested_link_inside_link_label_is_not_an_outer_destination(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An outer link around another link is literal, so its destination is ignored."""
+    assert (
+        missing_report(
+            markdown=(
+                "[outer [inner](references/guide.md)](references/absent-outer.md)\n"
+            ),
+        )
+        == []
+    ), "outer link destination containing a link was reported"
+
+
+def test_nested_link_destination_inside_link_label_is_reported(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """The inner link destination inside a literal outer link is checked."""
+    _assert_missing(
+        missing_report,
+        "[outer [inner](references/absent-inner.md)](references/guide.md)\n",
+        _report_expected("references/absent-inner.md"),
+        "nested link destination was not reported",
+    )
+
+
 def _replace_guide_with_manifest_fragments(skills_root: Path) -> None:
     """Replace the guide with manifest links carrying fragments."""
     _write(
@@ -321,6 +357,24 @@ def test_manifest_fragments_resolve_by_reference_kind(
             "link label was treated as a separate path",
         ),
         (
+            "Read [`references/absent-label.md`][guide].\n",
+            "unresolved reference-link label was treated as a separate path",
+        ),
+        (
+            (
+                "Read [`references/absent-label.md`][guide].\n\n"
+                "[guide]: references/guide.md\n"
+            ),
+            "resolved reference-link label was treated as a separate path",
+        ),
+        (
+            (
+                "Read [`references/absent-label.md`][]\n\n"
+                "[`references/absent-label.md`]: references/guide.md\n"
+            ),
+            "collapsed reference-link label was treated as a separate path",
+        ),
+        (
             "Example: `[guide](references/absent.md)`.\n",
             "inline code example was treated as a Markdown link",
         ),
@@ -329,7 +383,14 @@ def test_manifest_fragments_resolve_by_reference_kind(
             "escaped opening bracket started a link",
         ),
     ],
-    ids=["link-label", "inline-code-example", "escaped-opening-bracket"],
+    ids=[
+        "link-label",
+        "reference-link-label",
+        "resolved-reference-link-label",
+        "collapsed-reference-link-label",
+        "inline-code-example",
+        "escaped-opening-bracket",
+    ],
 )
 def test_excluded_markdown_constructs_do_not_report_missing(
     missing_report: Callable[..., list[str]], markdown: str, message: str
@@ -361,6 +422,27 @@ def test_markdown_destinations_decode_references_and_escapes(
     )
 
     assert report == [], "decoded Markdown destination was reported as missing"
+
+
+def _add_hex_target(skills_root: Path) -> None:
+    """Create a bundled target named by a hexadecimal character reference."""
+    _write(skills_root / "first-skill/references/a.md", "# A\n")
+
+
+def test_markdown_destinations_decode_uppercase_hex_references(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """Both hexadecimal marker spellings decode in inline and definition links."""
+    report = missing_report(
+        markdown=(
+            "Read [upper](references/&#X61;.md), "
+            "[lower](references/&#x61;.md), and [guide].\n\n"
+            "[guide]: references/&#X61;.md\n"
+        ),
+        prepare=_add_hex_target,
+    )
+
+    assert report == [], "uppercase hexadecimal reference was not decoded"
 
 
 def test_an_escaped_backtick_does_not_open_a_code_span(
@@ -504,6 +586,8 @@ def test_examples_project_paths_urls_and_external_template_are_ignored(
         "Read `references/still-nested-example.md`.\n"
         "````\n\n"
         "Project paths: `docs/output.md` and [guide](docs/output.md).\n"
+        "[project]: docs/output.md\n"
+        "[bare]: missing-bare-relative.md\n"
         "Supporting doc: `../../../docs/absent.md`.\n"
         "External: [site](https://example.com/references/missing.md).\n"
         "Manifest: [manifest](https://example.com/SKILL.md).\n",

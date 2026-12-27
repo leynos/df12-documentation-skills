@@ -221,3 +221,75 @@ def test_empty_marker_at_block_start_still_opens_list(
         _report_expected("references/absent.md", line=2),
         "empty marker at block start did not leave following prose visible",
     )
+
+
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        "[guide\nlabel]: references/absent-wrapped-label.md\n",
+        "[guide\nlabel]:\n  references/absent-wrapped-label.md\n",
+        "- [guide\n  label]: references/absent-wrapped-label.md\n",
+        "> [guide\n> label]: references/absent-wrapped-label.md\n",
+    ],
+    ids=["same-line", "next-line", "list-item", "block-quote"],
+)
+def test_wrapped_reference_label_definition_is_checked(
+    missing_report: Callable[..., list[str]],
+    markdown: str,
+) -> None:
+    """A reference label that wraps across lines still defines its target."""
+    _assert_missing(
+        missing_report,
+        markdown,
+        _report_expected("references/absent-wrapped-label.md"),
+        "wrapped reference label definition was not reported",
+    )
+
+
+def test_wrapped_reference_label_definition_hides_title_prose(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A wrapped definition title stays in the definition, not prose."""
+    assert (
+        missing_report(
+            markdown=(
+                "[guide\nlabel]: references/guide.md "
+                '"See `references/title-only.md`"\n\n'
+                "[guide\nlabel]\n"
+            ),
+        )
+        == []
+    ), "wrapped definition title leaked into prose"
+
+
+def test_wrapped_reference_label_cannot_interrupt_a_paragraph(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A wrapped definition-like line cannot interrupt an open paragraph."""
+    _assert_missing(
+        missing_report,
+        (
+            "Intro\n[guide\nlabel]: references/guide.md\n"
+            "    Read `references/absent.md`.\n"
+        ),
+        _report_expected("references/absent.md", line=4),
+        "wrapped label definition interrupted an open paragraph",
+    )
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["[bad]]", "label]bad]"],
+    ids=["nested-opening", "trailing-closing"],
+)
+def test_invalid_wrapped_label_definition_leaves_prose_scanned(
+    missing_report: Callable[..., list[str]],
+    label: str,
+) -> None:
+    """An invalid wrapped label stays prose so following links are checked."""
+    _assert_missing(
+        missing_report,
+        f"[guide\n{label}: [guide](references/absent-invalid.md)\n",
+        _report_expected("references/absent-invalid.md", line=2),
+        "invalid wrapped definition hid its prose link",
+    )

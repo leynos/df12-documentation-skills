@@ -1,8 +1,8 @@
 """Extract bundled-reference candidates from Markdown prose blocks.
 
 Markdown link destinations are decoded and percent-decoded; inline code paths
-remain literal. Link labels may contain nested links, code spans, and escaped
-brackets, and link destinations may contain balanced parentheses.
+remain literal. Link labels may contain nested links, code spans, escaped
+brackets and HTML tags, and link destinations may contain balanced parentheses.
 """
 
 from __future__ import annotations
@@ -11,13 +11,36 @@ import re
 import urllib.parse
 from typing import NamedTuple
 
-from skill_markdown_definitions import _DEFINITION_HEAD, is_complete_definition
+from skill_markdown_definitions import (
+    _DEFINITION_HEAD,
+    is_complete_definition,
+    normalize_label,
+)
 from skill_markdown_destinations import normalize_destination, parse_markdown_link
 
 _TAB_WIDTH = 4
 _BACKTICK = "`"
 _LINK_LABEL_START = re.compile(r"!?\[")
 _LABEL_DELTAS = {"[": 1, "]": -1}
+_HTML_SPACE = r"[ \t\n]"
+_HTML_TAG_NAME = r"[A-Za-z][A-Za-z0-9-]*"
+_HTML_ATTR_NAME = r"[A-Za-z_:][A-Za-z0-9_.:-]*"
+_HTML_ATTR_VALUE = r"""(?:[^ \t\n"'=<>`]+|'[^']*'|"[^"]*")"""
+_HTML_ATTRIBUTE = (
+    rf"(?:{_HTML_SPACE}+{_HTML_ATTR_NAME}"
+    rf"(?:{_HTML_SPACE}*={_HTML_SPACE}*{_HTML_ATTR_VALUE})?)"
+)
+_HTML_OPEN_TAG = rf"<{_HTML_TAG_NAME}{_HTML_ATTRIBUTE}*{_HTML_SPACE}*/?>"
+_HTML_CLOSE_TAG = rf"</{_HTML_TAG_NAME}{_HTML_SPACE}*>"
+_HTML_COMMENT = r"<!--(?!>|->)(?:(?!--).)*?-->"
+_HTML_PI = r"<\?(?:(?!\?>).)*\?>"
+_HTML_DECL = r"<![A-Za-z][^>]*>"
+_HTML_CDATA = r"<!\[CDATA\[(?:(?!\]\]>).)*\]\]>"
+_HTML_TAG = re.compile(
+    rf"(?:{_HTML_OPEN_TAG}|{_HTML_CLOSE_TAG}|{_HTML_COMMENT}|{_HTML_PI}"
+    rf"|{_HTML_DECL}|{_HTML_CDATA})",
+    re.DOTALL,
+)
 
 
 class MarkdownReference(NamedTuple):
@@ -94,9 +117,22 @@ def _code_span_at(
     )
 
 
+def _html_tag_end(line: str, position: int, end: int) -> int:
+    """Return the end of an HTML tag at a position, or the same position."""
+    if position >= end or line[position] != "<":
+        return position
+    match = _HTML_TAG.match(line, position, end)
+    if match is None:
+        return position
+    return match.end()
+
+
 def _label_step(line: str, position: int, end: int) -> tuple[int, int]:
     """Return the next position and bracket-depth change within a label."""
     _, next_position = _code_span_at(line, position, end)
+    if next_position != position:
+        return next_position, 0
+    next_position = _html_tag_end(line, position, end)
     if next_position != position:
         return next_position, 0
     char = line[position]
@@ -120,12 +156,12 @@ def _closing_label_position(line: str, start: int, end: int) -> int:
     return -1
 
 
-def _link_label_bounds(
+def _label_bounds(
     line: str,
     position: int,
     end: int,
-) -> tuple[int, int] | None:
-    """Return the label start and closing bracket positions for a link."""
+) -> tuple[int, int, bool] | None:
+    """Return label bounds and image status for a bracketed construct."""
     if position >= end or _is_escaped(line, position):
         return None
     start_match = _LINK_LABEL_START.match(line, position, end)
@@ -135,49 +171,158 @@ def _link_label_bounds(
     if _is_escaped(line, start):
         return None
     closing = _closing_label_position(line, start + 1, end)
-    if closing == -1 or not line.startswith("(", closing + 1):
+    if closing == -1:
         return None
-    return start + 1, closing
+    is_image = start_match.group().startswith("!")
+    return start + 1, closing, is_image
+
+
+def _link_label_bounds(
+    line: str,
+    position: int,
+    end: int,
+) -> tuple[int, int, bool] | None:
+    """Return label bounds and image status for an inline link."""
+    bounds = _label_bounds(line, position, end)
+    if bounds is None:
+        return None
+    label_start, closing, is_image = bounds
+    if not line.startswith("(", closing + 1):
+        return None
+    return label_start, closing, is_image
 
 
 def _link_destination_at(
     line: str,
     position: int,
     end: int,
-) -> tuple[str, int, int, int, int] | None:
-    """Return destination, end, offset, and label range when a link starts."""
+) -> tuple[str, int, int, int, int, bool] | None:
+    """Return destination, end, offset, label range and image status."""
     bounds = _link_label_bounds(line, position, end)
     if bounds is None:
         return None
-    label_start, closing = bounds
+    label_start, closing, is_image = bounds
     parsed = parse_markdown_link(line, closing + 2)
     if parsed is None:
         return None
     destination, next_position, destination_offset = parsed
-    return destination, next_position, destination_offset, label_start, closing
+    return (
+        destination,
+        next_position,
+        destination_offset,
+        label_start,
+        closing,
+        is_image,
+    )
+
+
+def _reference_label_end(line: str, start: int, end: int) -> int:
+    """Return the closing bracket position of a reference label, or -1."""
+    position = start
+    while position < end:
+        _, next_position = _code_span_at(line, position, end)
+        if next_position != position:
+            position = next_position
+            continue
+        char = line[position]
+        if char == "\\":
+            position += 2
+            continue
+        if char == "[":
+            return -1
+        if char == "]":
+            return position
+        position += 1
+    return -1
+
+
+def _reference_link_at(
+    line: str,
+    position: int,
+    end: int,
+) -> tuple[int, int, int, int, bool] | None:
+    """Return label bounds and image status when a reference link starts."""
+    bounds = _label_bounds(line, position, end)
+    if bounds is None:
+        return None
+    label_start, closing, is_image = bounds
+    if not line.startswith("[", closing + 1):
+        return None
+    reference_end = _reference_label_end(line, closing + 2, end)
+    if reference_end == -1:
+        return None
+    return label_start, closing, closing + 2, reference_end, is_image
 
 
 def _record_link(
     line: str,
     destinations: list[tuple[str, int]],
-    parsed: tuple[str, int, int, int, int],
-) -> int:
-    """Record a link and any nested destinations, returning the next position."""
-    destination, next_position, offset, label_start, label_end = parsed
-    nested, _ = _scan_inline(line, label_start, label_end)
+    parsed: tuple[str, int, int, int, int, bool],
+    definitions: frozenset[str],
+) -> tuple[int, bool]:
+    """Record a link and any nested destinations, returning position and link state."""
+    destination, next_position, offset, label_start, label_end, is_image = parsed
+    nested, _, nested_has_link = _scan_inline(
+        line,
+        label_start,
+        label_end,
+        definitions,
+    )
     destinations.extend(nested)
-    destinations.append((destination, offset))
-    return next_position
+    if is_image:
+        destinations.append((destination, offset))
+        return next_position, nested_has_link
+    if not nested_has_link:
+        destinations.append((destination, offset))
+    return next_position, True
+
+
+def _reference_label_text(
+    line: str,
+    parsed: tuple[int, int, int, int, bool],
+) -> str:
+    """Return the source text of a reference link's label."""
+    label_start, label_end, reference_start, reference_end, _ = parsed
+    if reference_start + 1 == reference_end:
+        return line[label_start:label_end]
+    return line[reference_start + 1 : reference_end]
+
+
+def _record_reference_link(
+    line: str,
+    destinations: list[tuple[str, int]],
+    parsed: tuple[int, int, int, int, bool],
+    definitions: frozenset[str],
+) -> tuple[int, bool]:
+    """Record nested reference-link content and return position and link state."""
+    label_start, label_end, _, reference_end, is_image = parsed
+    nested, _, nested_has_link = _scan_inline(
+        line,
+        label_start,
+        label_end,
+        definitions,
+    )
+    destinations.extend(nested)
+    resolved = normalize_label(_reference_label_text(line, parsed)) in definitions
+    if is_image:
+        has_link = nested_has_link
+    elif nested_has_link:
+        has_link = True
+    else:
+        has_link = resolved
+    return reference_end + 1, has_link
 
 
 def _scan_inline(
     line: str,
     start: int,
     end: int,
-) -> tuple[list[tuple[str, int]], list[tuple[str, int]]]:
-    """Return link destinations and inline code tokens with their offsets."""
+    definitions: frozenset[str],
+) -> tuple[list[tuple[str, int]], list[tuple[str, int]], bool]:
+    """Return link destinations, inline tokens and nested-link state."""
     destinations: list[tuple[str, int]] = []
     inline: list[tuple[str, int]] = []
+    has_link = False
     position = start
     while position < end:
         token, next_position = _code_span_at(line, position, end)
@@ -188,19 +333,41 @@ def _scan_inline(
             continue
         parsed = _link_destination_at(line, position, end)
         if parsed is not None:
-            position = _record_link(line, destinations, parsed)
+            position, link_found = _record_link(
+                line,
+                destinations,
+                parsed,
+                definitions,
+            )
+            has_link = has_link or link_found
+            continue
+        reference = _reference_link_at(line, position, end)
+        if reference is not None:
+            position, link_found = _record_reference_link(
+                line,
+                destinations,
+                reference,
+                definitions,
+            )
+            has_link = has_link or link_found
             continue
         position += 1
-    return destinations, inline
+    return destinations, inline, has_link
 
 
-def references_in_block(text: str) -> list[MarkdownReference]:
+def references_in_block(
+    text: str,
+    *,
+    definitions: frozenset[str] = frozenset(),
+) -> list[MarkdownReference]:
     """Return link and inline-code references found in one prose block.
 
     Parameters
     ----------
     text : str
         One joined prose paragraph block.
+    definitions : frozenset[str], default frozenset()
+        Normalized reference-definition labels available in the file.
 
     Returns
     -------
@@ -219,7 +386,12 @@ def references_in_block(text: str) -> list[MarkdownReference]:
                 is_link=True,
             )
         ]
-    destinations, inline = _scan_inline(text, 0, len(text))
+    destinations, inline, _ = _scan_inline(
+        text,
+        0,
+        len(text),
+        definitions,
+    )
     references = [
         MarkdownReference(
             reference=destination,

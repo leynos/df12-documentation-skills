@@ -337,14 +337,18 @@ The supported bundled reference forms are:
   such as `../roadmap-doc/references/conventions.md` must resolve inside
   `skills/`; paths escaping `skills/` are treated as project references rather
   than bundled files.
-- Inline and reference-style Markdown link destinations resolve from the source
-  document's directory. Unbracketed link destinations may contain balanced
-  parentheses, and destinations may contain escaped parentheses; link labels
-  may contain escaped or nested brackets and code spans. Markdown link
-  destinations are percent-decoded after their fragment is split, while inline
-  code paths remain literal, including any `#` character; image destinations
-  nested inside a link label are checked too. Code spans inside a link label
-  and link-shaped text inside an inline code span are not treated as links.
+- Qualified inline and reference-style Markdown link destinations resolve from
+  the source document's directory. Unbracketed link destinations may contain
+  balanced parentheses, and destinations may contain escaped parentheses; link
+  labels may contain escaped or nested brackets, code spans and valid HTML
+  tags. Markdown link destinations are percent-decoded after their fragment is
+  split, while inline code paths remain literal, including any `#` character;
+  image destinations nested inside a link label are checked too. Code spans
+  inside a link label and link-shaped text inside an inline code span are not
+  treated as links. Reference-link labels are not scanned as paths, and an
+  outer link whose label contains another link is not treated as a link. Bare
+  relative Markdown destinations without a bundled prefix or an explicit `./` or
+  `../` prefix are treated as project references.
 
 The check joins consecutive prose lines into paragraphs, so wrapped links and
 code spans are parsed as one unit, with code-span line breaks normalized to
@@ -359,8 +363,8 @@ container, list indentation is measured relative to its enclosing container,
 list marker padding follows CommonMark rules, bare list markers open empty
 items, empty items cannot interrupt an existing paragraph, block quote markers
 consume one optional padding column after tab expansion, indentation columns
-use four-column tab stops, reference definitions may wrap before their
-destination or place a single-line or multiline title on the same or a
+use four-column tab stops, reference definitions may wrap their label or
+destination and place a single-line or multiline title on the same or a
 following line, a definition title line ends the definition so following
 indented code stays excluded, an invalid or incomplete optional title leaves
 the completed definition intact and is scanned as prose, an invalid or

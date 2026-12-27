@@ -23,13 +23,17 @@ if TYPE_CHECKING:
 
     from skill_markdown_block_scan import _ProseLine
 
+_DEFINITION_LABEL = r"(?:[^\\\[\]\n]|\\[^\n]|\n)+"
 _DEFINITION_HEAD = re.compile(
-    r"^[ \t]{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:[ \t]*(?:\n[ \t]*)?"
+    rf"^[ \t]{{0,3}}\[(?!\^)(?P<label>{_DEFINITION_LABEL})\]:[ \t]*(?:\n[ \t]*)?"
     r"(?P<destination><(?:\\[^\n\r]|[^<>\\\n\r])*>|[^ \t\n\r\f\v]+)"
     r"(?P<rest>.*)$",
     re.DOTALL,
 )
-_DEFINITION_OPENER = re.compile(r"^[ \t]{0,3}\[(?!\^)(?:[^\\\]\n]|\\.)+\]:[ \t]*$")
+_DEFINITION_OPENER = re.compile(
+    rf"^[ \t]{{0,3}}\[(?!\^)(?P<label>{_DEFINITION_LABEL})\]:[ \t]*$"
+)
+_DEFINITION_LABEL_START = re.compile(r"^[ \t]{0,3}\[(?!\^)(?:[^\\\[\]\n]|\\[^\n]|\n)*$")
 _ANGLE_DESTINATION = re.compile(r"^<(?:\\[^\n\r]|[^<>\\\n\r])*>$")
 _TITLE_OPENERS = {'"': '"', "'": "'", "(": ")"}
 _TITLE_CLOSERS = frozenset(_TITLE_OPENERS.values())
@@ -58,6 +62,19 @@ def reference_definition_text(text: str) -> str | None:
     if state == _COMPLETE:
         return candidate
     return None
+
+
+def normalize_label(label: str) -> str:
+    """Return a CommonMark-normalized link label for matching."""
+    return " ".join(label.split()).casefold()
+
+
+def definition_label(text: str) -> str | None:
+    """Return the normalized label of a complete reference definition."""
+    head = _DEFINITION_HEAD.match(text)
+    if head is None or not is_complete_definition(text):
+        return None
+    return normalize_label(head.group("label"))
 
 
 def is_complete_definition(text: str) -> bool:
@@ -221,12 +238,20 @@ def _strip_list_marker(text: str) -> str:
     return item.group("rest") or ""
 
 
+def _valid_definition_label(label: str) -> bool:
+    """Return whether a definition label contains non-whitespace content."""
+    return any(not char.isspace() for char in label)
+
+
 def _definition_status(text: str) -> tuple[str, int]:
     """Return the definition state and title offset for accumulated text."""
-    if _DEFINITION_OPENER.match(text):
+    opener = _DEFINITION_OPENER.fullmatch(text)
+    if opener is not None and _valid_definition_label(opener.group("label")):
         return _PARTIAL, -1
     head = _DEFINITION_HEAD.match(text)
-    if head is None or not _valid_definition_destination(head.group("destination")):
+    if head is None or not _valid_definition_head(head):
+        if _DEFINITION_LABEL_START.fullmatch(text):
+            return _PARTIAL, -1
         return _INVALID, -1
     rest = head.group("rest")
     if not rest.strip(" \t\n"):
@@ -234,6 +259,13 @@ def _definition_status(text: str) -> tuple[str, int]:
     return _title_definition_status(
         rest,
         len(head.group("destination")),
+    )
+
+
+def _valid_definition_head(head: re.Match[str]) -> bool:
+    """Return whether a matched definition head has label and destination."""
+    return _valid_definition_label(head.group("label")) and (
+        _valid_definition_destination(head.group("destination"))
     )
 
 

@@ -23,7 +23,7 @@ _ANGLE_SCAN = re.compile(r"\\.|[<>\n\r]")
 _PAREN_DELTAS = {"(": 1, ")": -1}
 _MARKDOWN_ESCAPE_OR_ENTITY = re.compile(
     r"""\\(?P<escaped>[!"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~])"""
-    r"|&(?P<entity>#x[0-9A-Fa-f]+|#[0-9]+|[A-Za-z][A-Za-z0-9]+);"
+    r"|&(?P<entity>#[xX][0-9A-Fa-f]+|#[0-9]+|[A-Za-z][A-Za-z0-9]+);"
 )
 
 

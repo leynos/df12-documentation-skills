@@ -18,6 +18,7 @@ import re
 from typing import TYPE_CHECKING
 
 from skill_markdown_block_scan import scan_prose_blocks as _scan_prose_blocks
+from skill_markdown_definitions import definition_label
 from skill_markdown_references import MarkdownReference, references_in_block
 
 if TYPE_CHECKING:
@@ -125,8 +126,12 @@ def _bundled_problems(source: Path, skills_root: Path) -> list[str]:
     skill_root = _skill_root_for(source, skills_root)
     lines = source.read_text(encoding="utf-8").splitlines()
     problems: list[str] = []
-    for text, line_map in _scan_prose_blocks(lines):
-        references = references_in_block(text)
+    blocks = _scan_prose_blocks(lines)
+    definitions = frozenset(
+        label for text, _ in blocks if (label := definition_label(text)) is not None
+    )
+    for text, line_map in blocks:
+        references = references_in_block(text, definitions=definitions)
         for reference, base in _block_candidates(references, source, skill_root):
             if (relative, reference.reference) in _EXTERNAL_REFERENCES:
                 continue
