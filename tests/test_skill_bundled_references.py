@@ -332,8 +332,18 @@ def test_nested_link_destination_inside_link_label_is_reported(
             "[ref]: references/guide.md\n"
         ),
         ("[before [ref] after](references/absent-outer.md)\n"),
+        (
+            '[<span title="[x]">ok</span>](references/absent-outer.md)\n\n'
+            "[x]: references/guide.md\n"
+        ),
+        ("[<!-- [x] -->ok](references/absent-outer.md)\n\n[x]: references/guide.md\n"),
     ],
-    ids=["undefined-reference-label", "undefined-shortcut"],
+    ids=[
+        "undefined-reference-label",
+        "undefined-shortcut",
+        "html-attribute-shortcut",
+        "html-comment-shortcut",
+    ],
 )
 def test_reference_link_labels_do_not_hide_outer_destination(
     missing_report: Callable[..., list[str]],
@@ -370,6 +380,21 @@ def test_nested_resolved_reference_link_is_not_an_outer_destination(
     """Resolved nested reference links are links, so their outer link is literal."""
     assert missing_report(markdown=markdown) == [], (
         "outer link destination around a resolved reference link was reported"
+    )
+
+
+def test_nested_link_after_html_attribute_is_still_reported(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A real nested link after an HTML tag is still checked."""
+    _assert_missing(
+        missing_report,
+        (
+            '[<span title="[x]">[inner](references/absent-inner.md)</span>]'
+            "(references/guide.md)\n\n[x]: references/guide.md\n"
+        ),
+        _report_expected("references/absent-inner.md"),
+        "nested link after an HTML attribute was not reported",
     )
 
 

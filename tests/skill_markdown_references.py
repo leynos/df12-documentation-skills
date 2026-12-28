@@ -388,6 +388,10 @@ def _scan_inline(
                 inline.append((token, position))
             position = next_position
             continue
+        html_end = _html_tag_end(line, position, end)
+        if html_end != position:
+            position = html_end
+            continue
         consumed = _scan_construct_at(state, position)
         if consumed is not None:
             position, link_found = consumed
