@@ -64,13 +64,42 @@ def reference_definition_text(text: str) -> str | None:
     return None
 
 
+_LABEL_WHITESPACE = re.compile(r"[ \t\r\n]+")
+
+
 def normalize_label(label: str) -> str:
-    """Return a CommonMark-normalized link label for matching."""
-    return " ".join(label.split()).casefold()
+    """Return a CommonMark-normalized link label for matching.
+
+    Parameters
+    ----------
+    label : str
+        Link label source text, including any escapes or character
+        references it contains.
+
+    Returns
+    -------
+    str
+        The label with ASCII spaces, tabs, and line endings collapsed to one
+        space and case-folded. Escapes and character references are preserved;
+        other Unicode whitespace is also preserved as label content.
+    """
+    return _LABEL_WHITESPACE.sub(" ", label).strip(" ").casefold()
 
 
 def definition_label(text: str) -> str | None:
-    """Return the normalized label of a complete reference definition."""
+    """Return the normalized label of a complete reference definition.
+
+    Parameters
+    ----------
+    text : str
+        Candidate definition text, possibly joined across lines.
+
+    Returns
+    -------
+    str | None
+        The CommonMark-normalized definition label, or ``None`` when ``text``
+        is not a complete reference definition.
+    """
     head = _DEFINITION_HEAD.match(text)
     if head is None or not is_complete_definition(text):
         return None
@@ -240,7 +269,7 @@ def _strip_list_marker(text: str) -> str:
 
 def _valid_definition_label(label: str) -> bool:
     """Return whether a definition label contains non-whitespace content."""
-    return any(not char.isspace() for char in label)
+    return not _LABEL_WHITESPACE.fullmatch(label)
 
 
 def _definition_status(text: str) -> tuple[str, int]:

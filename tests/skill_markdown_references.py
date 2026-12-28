@@ -32,7 +32,7 @@ _HTML_ATTRIBUTE = (
 )
 _HTML_OPEN_TAG = rf"<{_HTML_TAG_NAME}{_HTML_ATTRIBUTE}*{_HTML_SPACE}*/?>"
 _HTML_CLOSE_TAG = rf"</{_HTML_TAG_NAME}{_HTML_SPACE}*>"
-_HTML_COMMENT = r"<!--(?!>|->)(?:(?!--).)*?-->"
+_HTML_COMMENT = r"<!-->|<!--->|<!--(?:(?!-->).)*?-->"
 _HTML_PI = r"<\?(?:(?!\?>).)*\?>"
 _HTML_DECL = r"<![A-Za-z][^>]*>"
 _HTML_CDATA = r"<!\[CDATA\[(?:(?!\]\]>).)*\]\]>"
@@ -326,7 +326,7 @@ def _record_reference_link(
     definitions: frozenset[str],
 ) -> tuple[int, bool]:
     """Record nested reference-link content and return position and link state."""
-    label_start, label_end, _, reference_end, is_image = parsed
+    label_start, label_end, reference_start, reference_end, is_image = parsed
     nested, _, nested_has_link = _scan_inline(
         line,
         label_start,
@@ -336,12 +336,11 @@ def _record_reference_link(
     destinations.extend(nested)
     resolved = normalize_label(_reference_label_text(line, parsed)) in definitions
     if is_image:
-        has_link = nested_has_link
-    elif nested_has_link:
-        has_link = True
-    else:
-        has_link = resolved
-    return reference_end + 1, has_link
+        next_position = reference_end + 1 if resolved else reference_start - 1
+        return next_position, nested_has_link
+    if resolved and not nested_has_link:
+        return reference_end + 1, True
+    return reference_start - 1, nested_has_link
 
 
 def _scan_construct_at(
@@ -349,20 +348,20 @@ def _scan_construct_at(
     position: int,
 ) -> tuple[int, bool] | None:
     """Record an inline link, reference link or shortcut at a position."""
-    parsed = _link_destination_at(state.line, position, state.end)
-    if parsed is not None:
-        return _record_link(
-            state.line,
-            state.destinations,
-            parsed,
-            state.definitions,
-        )
     reference = _reference_link_at(state.line, position, state.end)
     if reference is not None:
         return _record_reference_link(
             state.line,
             state.destinations,
             reference,
+            state.definitions,
+        )
+    parsed = _link_destination_at(state.line, position, state.end)
+    if parsed is not None:
+        return _record_link(
+            state.line,
+            state.destinations,
+            parsed,
             state.definitions,
         )
     return _shortcut_reference_at(

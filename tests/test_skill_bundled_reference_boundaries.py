@@ -293,3 +293,123 @@ def test_invalid_wrapped_label_definition_leaves_prose_scanned(
         _report_expected("references/absent-invalid.md", line=2),
         "invalid wrapped definition hid its prose link",
     )
+
+
+def test_unresolved_reference_label_leaves_following_inline_link(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An unresolved full reference leaves its second bracket to start a link."""
+    _assert_missing(
+        missing_report,
+        "[unused][real](references/absent.md)\n",
+        _report_expected("references/absent.md"),
+        "unresolved reference label consumed a following inline link",
+    )
+
+
+def test_escaped_html_like_text_does_not_hide_links(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An escaped angle bracket is text, so a link inside it is still checked."""
+    _assert_missing(
+        missing_report,
+        'See \\<span title="[real](references/absent.md)">.\n',
+        _report_expected("references/absent.md"),
+        "escaped HTML-like text hid a missing link",
+    )
+
+
+def test_nested_link_after_html_attribute_is_still_reported(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A real nested link after an HTML tag is still checked."""
+    _assert_missing(
+        missing_report,
+        (
+            '[<span title="[x]">[inner](references/absent-inner.md)</span>]'
+            "(references/guide.md)\n\n[x]: references/guide.md\n"
+        ),
+        _report_expected("references/absent-inner.md"),
+        "nested link after an HTML attribute was not reported",
+    )
+
+
+def test_html_comment_with_hyphens_does_not_hide_outer_destination(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A CommonMark HTML comment with internal hyphens is skipped whole."""
+    _assert_missing(
+        missing_report,
+        (
+            "[before <!-- a -- [x](references/guide.md) --> after]"
+            "(references/absent-outer.md)\n"
+        ),
+        _report_expected("references/absent-outer.md"),
+        "double-hyphen HTML comment hid or changed a link destination",
+    )
+
+
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        (
+            "[before <!--> [inner](references/absent-inner.md) after]"
+            "(references/guide.md)\n"
+        ),
+        (
+            "[before <!---> [inner](references/absent-inner.md) after]"
+            "(references/guide.md)\n"
+        ),
+    ],
+    ids=["empty-short-comment", "arrow-short-comment"],
+)
+def test_short_html_comment_does_not_hide_nested_link(
+    missing_report: Callable[..., list[str]],
+    markdown: str,
+) -> None:
+    """Short HTML comment forms do not swallow a following nested link."""
+    _assert_missing(
+        missing_report,
+        markdown,
+        _report_expected("references/absent-inner.md"),
+        "short HTML comment hid a nested link destination",
+    )
+
+
+def test_nbsp_only_definition_reports_missing_destination(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A non-breaking space satisfies CommonMark label-content requirements."""
+    _assert_missing(
+        missing_report,
+        "[\u00a0]: references/absent.md\n",
+        _report_expected("references/absent.md"),
+        "non-breaking-space-only definition was not treated as a definition",
+    )
+
+
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        (
+            "[before [x] after](references/absent-outer.md)\n\n"
+            "[x\u00a0y]: references/guide.md\n"
+        ),
+        (
+            "[before [x\u00a0y] after](references/absent-outer.md)\n\n"
+            "[x y]: references/guide.md\n"
+        ),
+    ],
+    ids=["definition-label-nbsp", "shortcut-label-nbsp"],
+)
+def test_non_breaking_space_kept_in_reference_labels(
+    missing_report: Callable[..., list[str]],
+    markdown: str,
+) -> None:
+    """Non-breaking spaces remain label content for matching and validity."""
+    _assert_missing(
+        missing_report,
+        markdown,
+        _report_expected("references/absent-outer.md"),
+        "non-breaking space label was normalized or rejected incorrectly",
+    )
