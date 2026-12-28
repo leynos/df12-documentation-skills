@@ -128,7 +128,11 @@ def _code_span_at(
 
 def _html_tag_end(line: str, position: int, end: int) -> int:
     """Return the end of an HTML tag at a position, or the same position."""
-    if position >= end or line[position] != "<":
+    if position >= end:
+        return position
+    if line[position] != "<":
+        return position
+    if _is_escaped(line, position):
         return position
     match = _HTML_TAG.match(line, position, end)
     if match is None:

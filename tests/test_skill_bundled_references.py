@@ -383,6 +383,18 @@ def test_nested_resolved_reference_link_is_not_an_outer_destination(
     )
 
 
+def test_escaped_html_like_text_does_not_hide_links(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An escaped angle bracket is text, so a link inside it is still checked."""
+    _assert_missing(
+        missing_report,
+        'See \\<span title="[real](references/absent.md)">.\n',
+        _report_expected("references/absent.md"),
+        "escaped HTML-like text hid a missing link",
+    )
+
+
 def test_nested_link_after_html_attribute_is_still_reported(
     missing_report: Callable[..., list[str]],
 ) -> None:
