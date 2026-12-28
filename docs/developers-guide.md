@@ -317,13 +317,29 @@ ______________________________________________________________________
 ## Bundled skill references
 
 `tests/test_skill_bundled_references.py` checks the paths that skill Markdown
-uses to name bundled files, using the scanner in
-`tests/skill_bundled_reference_scan.py`, the block scanner in
-`tests/skill_markdown_block_scan.py`, the indentation and fence helpers in
-`tests/skill_markdown_indentation.py`, the inline parser in
-`tests/skill_markdown_references.py`, and the destination parser in
-`tests/skill_markdown_destinations.py`. No skill may contain the
-installation-specific `/mnt/skills/` prefix.
+uses to name bundled files. The block-level contract tests in
+`tests/test_skill_bundled_reference_blocks.py` and
+`tests/test_skill_bundled_reference_boundaries.py` use the shared fixtures and
+diagnostic assertions in `tests/skill_reference_support.py`. The scanner and
+parser modules divide the work as follows:
+
+- `tests/skill_bundled_reference_scan.py` collects candidates, resolves them
+  inside `skills/`, and formats missing-reference and prohibited-prefix
+  diagnostics.
+- `tests/skill_markdown_block_scan.py` groups prose blocks and their physical
+  line maps.
+- `tests/skill_markdown_indentation.py` measures indentation and tab columns
+  and tracks fence state.
+- `tests/skill_markdown_containers.py` matches and opens block quote and list
+  containers.
+- `tests/skill_markdown_definitions.py` recognizes reference definitions and
+  handles their labels, destinations, and titles.
+- `tests/skill_markdown_references.py` extracts inline links, reference links,
+  shortcut references, and inline code from prose.
+- `tests/skill_markdown_destinations.py` parses Markdown destinations and
+  decodes escapes and character references.
+
+No skill may contain the installation-specific `/mnt/skills/` prefix.
 
 The supported bundled reference forms are:
 
@@ -350,42 +366,51 @@ The supported bundled reference forms are:
   relative Markdown destinations without a bundled prefix or an explicit `./` or
   `../` prefix are treated as project references.
 
-The check joins consecutive prose lines into paragraphs, so wrapped links and
-code spans are parsed as one unit, with code-span line breaks normalized to
-spaces and one surrounding space removed. It reports the source path, line
-number, reference, and missing target. Fenced code blocks, including fenced
-blocks inside block quotes or list items, indented code blocks, project output
-paths, URLs, and the explicitly external ExecPlan template referred to by the
-installed `execplans` skill are excluded; a bundled reference must name an
-existing file. List and block-quote containers preserve their nesting and
-continuation context, indentation code may start the first block inside a
-container, list indentation is measured relative to its enclosing container,
-list marker padding follows CommonMark rules, bare list markers open empty
-items, empty items cannot interrupt an existing paragraph, block quote markers
-consume one optional padding column after tab expansion, indentation columns
-use four-column tab stops, reference definitions may wrap their label or
-destination and place a single-line or multiline title on the same or a
-following line, a definition title line ends the definition so following
-indented code stays excluded, an invalid or incomplete optional title leaves
-the completed definition intact and is scanned as prose, an invalid or
-incomplete definition candidate keeps its paragraph active so following
-indented prose is scanned, a parenthesized title closes at its first unescaped
-closing parenthesis, a fence opener, heading, thematic break or non-lazy setext
-underline ends a pending definition, fences, blank lines, definitions and link
-syntax accept only space, tab and line-ending whitespace, closing fences accept
-only space and tab trailing whitespace, non-breaking spaces are content rather
-than syntax whitespace, angle destinations cannot contain unescaped angle
-brackets or line endings, escape handling covers only escapable punctuation,
-unbracketed definition destinations require balanced unescaped parentheses, and
-a definition-like line cannot interrupt an existing paragraph. Lazy paragraph
-continuations preserve their containers unless an unindented
-paragraph-interrupting list marker opens a new block, thematic breaks and
-headings act as standalone block boundaries, setext underlines end the heading
-paragraph, and diagnostics follow source order. The property tests in
-`tests/test_skill_markdown_properties.py` also assert that fenced content is
-never scanned as prose, that prose block line maps match their source lines,
-and that references and diagnostics preserve source order. Add a real bundled
-file and reference it with one of the forms above.
+The check reports the source path, line number, reference, and missing target,
+then applies these parser rules:
+
+- Block scanning (`skill_markdown_block_scan.py`) joins consecutive prose lines
+  into paragraphs, so wrapped links and code spans are parsed as one unit, with
+  code-span line breaks normalized to spaces and one surrounding space removed.
+  Fenced code blocks, including fenced blocks inside block quotes or list
+  items, indented code blocks, project output paths, URLs, and the explicitly
+  external ExecPlan template referred to by the installed `execplans` skill are
+  excluded; a bundled reference must name an existing file.
+- Indentation and containers (`skill_markdown_indentation.py`,
+  `skill_markdown_containers.py`) preserve list and block-quote nesting and
+  continuation context. Indentation code may start the first block inside a
+  container; list indentation is measured relative to its enclosing container;
+  list marker padding follows CommonMark rules; bare list markers open empty
+  items; empty items cannot interrupt an existing paragraph; block quote
+  markers consume one optional padding column after tab expansion; and
+  indentation columns use four-column tab stops. Lazy paragraph continuations
+  preserve their containers unless an unindented paragraph-interrupting list
+  marker opens a new block.
+- Definitions (`skill_markdown_definitions.py`) accept labels that wrap and
+  destinations that wrap, and titles may be single-line or multiline on the
+  same or a following line. A definition title line ends the definition, so
+  following indented code stays excluded. An invalid or incomplete optional
+  title leaves the completed definition intact and is scanned as prose, while
+  an invalid or incomplete definition candidate keeps its paragraph active so
+  following indented prose is scanned. A parenthesized title closes at its
+  first unescaped closing parenthesis. A fence opener, heading, thematic break
+  or non-lazy setext underline ends a pending definition. Fences, blank lines,
+  definitions, and link syntax accept only space, tab, and line-ending
+  whitespace; closing fences accept only space and tab trailing whitespace;
+  non-breaking spaces are content rather than syntax whitespace; escape
+  handling covers only escapable punctuation; angle destinations cannot contain
+  unescaped angle brackets or line endings; unbracketed definition destinations
+  require balanced unescaped parentheses; and a definition-like line cannot
+  interrupt an existing paragraph.
+- References and destinations (`skill_markdown_references.py`,
+  `skill_markdown_destinations.py`) keep inline code literal, including any `#`
+  character, and parse Markdown links with the destination rules above.
+- Diagnostics preserve source order. The property tests in
+  `tests/test_skill_markdown_properties.py` also assert that fenced content is
+  never scanned as prose, that prose block line maps match their source lines,
+  and that references and diagnostics preserve source order.
+
+Add a real bundled file and reference it with one of the forms above.
 
 ______________________________________________________________________
 
