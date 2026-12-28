@@ -254,6 +254,24 @@ def _reference_link_at(
     return label_start, closing, closing + 2, reference_end, is_image
 
 
+def _shortcut_reference_at(
+    line: str,
+    position: int,
+    end: int,
+    definitions: frozenset[str],
+) -> tuple[int, bool] | None:
+    """Return next position and link state for a resolved shortcut reference."""
+    bounds = _label_bounds(line, position, end)
+    if bounds is None:
+        return None
+    label_start, closing, is_image = bounds
+    if line[closing + 1 : closing + 2] == "[":
+        return None
+    if normalize_label(line[label_start:closing]) not in definitions:
+        return None
+    return closing + 1, not is_image
+
+
 def _record_link(
     line: str,
     destinations: list[tuple[str, int]],
@@ -283,9 +301,9 @@ def _reference_label_text(
 ) -> str:
     """Return the source text of a reference link's label."""
     label_start, label_end, reference_start, reference_end, _ = parsed
-    if reference_start + 1 == reference_end:
+    if reference_start >= reference_end:
         return line[label_start:label_end]
-    return line[reference_start + 1 : reference_end]
+    return line[reference_start:reference_end]
 
 
 def _record_reference_link(
@@ -349,6 +367,11 @@ def _scan_inline(
                 reference,
                 definitions,
             )
+            has_link = has_link or link_found
+            continue
+        shortcut = _shortcut_reference_at(line, position, end, definitions)
+        if shortcut is not None:
+            position, link_found = shortcut
             has_link = has_link or link_found
             continue
         position += 1

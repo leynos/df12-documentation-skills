@@ -324,6 +324,55 @@ def test_nested_link_destination_inside_link_label_is_reported(
     )
 
 
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        (
+            "[before [text][pref] after](references/absent-outer.md)\n\n"
+            "[ref]: references/guide.md\n"
+        ),
+        ("[before [ref] after](references/absent-outer.md)\n"),
+    ],
+    ids=["undefined-reference-label", "undefined-shortcut"],
+)
+def test_reference_link_labels_do_not_hide_outer_destination(
+    missing_report: Callable[..., list[str]],
+    markdown: str,
+) -> None:
+    """Only resolved nested reference links suppress their outer destination."""
+    assert missing_report(markdown=markdown) == [
+        _report_expected("references/absent-outer.md"),
+    ], "inner reference label suppressed a valid outer link"
+
+
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        (
+            "[before [text][ref] after](references/absent-outer.md)\n\n"
+            "[ref]: references/guide.md\n"
+        ),
+        (
+            "[before [ref][] after](references/absent-outer.md)\n\n"
+            "[ref]: references/guide.md\n"
+        ),
+        (
+            "[before [x] after](references/absent-outer.md)\n\n"
+            "[x]: references/guide.md\n"
+        ),
+    ],
+    ids=["full-reference-link", "collapsed-reference-link", "single-character-label"],
+)
+def test_nested_resolved_reference_link_is_not_an_outer_destination(
+    missing_report: Callable[..., list[str]],
+    markdown: str,
+) -> None:
+    """Resolved nested reference links are links, so their outer link is literal."""
+    assert missing_report(markdown=markdown) == [], (
+        "outer link destination around a resolved reference link was reported"
+    )
+
+
 def _replace_guide_with_manifest_fragments(skills_root: Path) -> None:
     """Replace the guide with manifest links carrying fragments."""
     _write(
