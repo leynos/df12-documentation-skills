@@ -52,6 +52,15 @@ class MarkdownReference(NamedTuple):
     is_link: bool
 
 
+class _InlineScan(NamedTuple):
+    """Mutable scan state shared by inline construct helpers."""
+
+    line: str
+    end: int
+    definitions: frozenset[str]
+    destinations: list[tuple[str, int]]
+
+
 def _link_path(destination: str) -> str:
     """Return the percent-decoded link path before any literal fragment."""
     path_part = destination.split("#", 1)[0]
@@ -331,6 +340,35 @@ def _record_reference_link(
     return reference_end + 1, has_link
 
 
+def _scan_construct_at(
+    state: _InlineScan,
+    position: int,
+) -> tuple[int, bool] | None:
+    """Record an inline link, reference link or shortcut at a position."""
+    parsed = _link_destination_at(state.line, position, state.end)
+    if parsed is not None:
+        return _record_link(
+            state.line,
+            state.destinations,
+            parsed,
+            state.definitions,
+        )
+    reference = _reference_link_at(state.line, position, state.end)
+    if reference is not None:
+        return _record_reference_link(
+            state.line,
+            state.destinations,
+            reference,
+            state.definitions,
+        )
+    return _shortcut_reference_at(
+        state.line,
+        position,
+        state.end,
+        state.definitions,
+    )
+
+
 def _scan_inline(
     line: str,
     start: int,
@@ -341,6 +379,7 @@ def _scan_inline(
     destinations: list[tuple[str, int]] = []
     inline: list[tuple[str, int]] = []
     has_link = False
+    state = _InlineScan(line, end, definitions, destinations)
     position = start
     while position < end:
         token, next_position = _code_span_at(line, position, end)
@@ -349,29 +388,9 @@ def _scan_inline(
                 inline.append((token, position))
             position = next_position
             continue
-        parsed = _link_destination_at(line, position, end)
-        if parsed is not None:
-            position, link_found = _record_link(
-                line,
-                destinations,
-                parsed,
-                definitions,
-            )
-            has_link = has_link or link_found
-            continue
-        reference = _reference_link_at(line, position, end)
-        if reference is not None:
-            position, link_found = _record_reference_link(
-                line,
-                destinations,
-                reference,
-                definitions,
-            )
-            has_link = has_link or link_found
-            continue
-        shortcut = _shortcut_reference_at(line, position, end, definitions)
-        if shortcut is not None:
-            position, link_found = shortcut
+        consumed = _scan_construct_at(state, position)
+        if consumed is not None:
+            position, link_found = consumed
             has_link = has_link or link_found
             continue
         position += 1
