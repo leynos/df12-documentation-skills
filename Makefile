@@ -65,7 +65,7 @@ MDTABLEFIX ?= mdtablefix
 MDTABLEFIX_SELECT = --git --include-untracked
 MDTABLEFIX_RULES = --wrap --renumber --breaks --ellipsis --fences
 
-.PHONY: prepare markdownlint nixie check-fmt lint skill-frontmatter-lint skill-manifest-validate skill-manifest-check skill-creator-validate typecheck test fmt interrogate
+.PHONY: prepare markdownlint nixie check-fmt lint skill-frontmatter-lint skill-manifest-validate skill-manifest-check skill-creator-validate typecheck test fmt interrogate yamllint actionlint
 
 .DEFAULT_GOAL := markdownlint
 
@@ -104,7 +104,7 @@ interrogate: prepare ## Enforce complete Python docstring coverage
 	    exit 1; \
 	  fi
 
-lint: interrogate nixie skill-manifest-check prepare
+lint: interrogate nixie skill-manifest-check prepare yamllint actionlint
 	$(UV_GATE) run --group dev -- ruff check $(PYTHON_TESTS)
 
 skill-frontmatter-lint: prepare
@@ -152,3 +152,13 @@ test: typecheck prepare
 fmt: ## Format Markdown sources
 	$(MDTABLEFIX) --in-place $(MDTABLEFIX_SELECT) $(MDTABLEFIX_RULES)
 	$(MDLINT) --fix "**/*.md"
+
+ACTIONLINT ?= actionlint
+
+# yamllint reads `.yamllint.yml`, which extends `.yamllint-estate.yml`, and
+# resolves that path against the working directory, so it runs from the root.
+yamllint: ## Lint every tracked YAML file strictly
+	git ls-files -z '*.yml' '*.yaml' | xargs -0 -r $(YAMLLINT) --strict --
+
+actionlint: ## Lint the GitHub Actions workflows, including their shell scripts
+	$(ACTIONLINT)
