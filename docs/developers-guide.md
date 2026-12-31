@@ -80,6 +80,12 @@ such a name, or in a directory of that name, directly under a target.
 here, and it ships with complete docstrings. Add a new Python directory to
 `INTERROGATE_TARGETS`; the same test asserts the wiring.
 
+`make lint` also runs `yamllint --strict` over every tracked YAML file
+(configured by `.yamllint.yml`) and `actionlint` over the workflows. Put
+yamllint 1.38.0 (`uv tool install 'yamllint==1.38.0'`) and actionlint 1.7.12 on
+`PATH`; the `Lint` workflow installs them with the shared `install-yaml-lint`
+action.
+
 ## Skill manifest validation
 
 Each skill directory under [`skills/`](../skills) carries a `SKILL.md` whose
