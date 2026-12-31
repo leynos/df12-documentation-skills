@@ -59,6 +59,7 @@ class _InlineScan(NamedTuple):
     end: int
     definitions: frozenset[str]
     destinations: list[tuple[str, int]]
+    inline: list[tuple[str, int]]
 
 
 def _link_path(destination: str) -> str:
@@ -320,25 +321,27 @@ def _reference_label_text(
 
 
 def _record_reference_link(
-    line: str,
-    destinations: list[tuple[str, int]],
+    state: _InlineScan,
     parsed: tuple[int, int, int, int, bool],
-    definitions: frozenset[str],
 ) -> tuple[int, bool]:
     """Record nested reference-link content and return position and link state."""
     label_start, label_end, reference_start, reference_end, is_image = parsed
-    nested, _, nested_has_link = _scan_inline(
-        line,
+    resolved = (
+        normalize_label(_reference_label_text(state.line, parsed)) in state.definitions
+    )
+    nested, nested_inline, nested_has_link = _scan_inline(
+        state.line,
         label_start,
         label_end,
-        definitions,
+        state.definitions,
     )
-    destinations.extend(nested)
-    resolved = normalize_label(_reference_label_text(line, parsed)) in definitions
+    state.destinations.extend(nested)
+    if not resolved:
+        state.inline.extend(nested_inline)
+        return reference_start - 1, False
     if is_image:
-        next_position = reference_end + 1 if resolved else reference_start - 1
-        return next_position, nested_has_link
-    if resolved and not nested_has_link:
+        return reference_end + 1, nested_has_link
+    if not nested_has_link:
         return reference_end + 1, True
     return reference_start - 1, nested_has_link
 
@@ -350,12 +353,7 @@ def _scan_construct_at(
     """Record an inline link, reference link or shortcut at a position."""
     reference = _reference_link_at(state.line, position, state.end)
     if reference is not None:
-        return _record_reference_link(
-            state.line,
-            state.destinations,
-            reference,
-            state.definitions,
-        )
+        return _record_reference_link(state, reference)
     parsed = _link_destination_at(state.line, position, state.end)
     if parsed is not None:
         return _record_link(
@@ -382,7 +380,7 @@ def _scan_inline(
     destinations: list[tuple[str, int]] = []
     inline: list[tuple[str, int]] = []
     has_link = False
-    state = _InlineScan(line, end, definitions, destinations)
+    state = _InlineScan(line, end, definitions, destinations, inline)
     position = start
     while position < end:
         token, next_position = _code_span_at(line, position, end)

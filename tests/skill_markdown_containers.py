@@ -91,12 +91,18 @@ class _MatchContext(NamedTuple):
 
 
 def _is_lazy_paragraph_line(text: str) -> bool:
-    """Return whether text can lazily continue a container paragraph."""
+    """Return whether text can lazily continue a container paragraph.
+
+    CommonMark lets an omitted container marker continue an open paragraph
+    only when the line cannot start a new block.  Ordered list markers other
+    than an empty marker at indent clearance can therefore continue the quote
+    lazily; only paragraph-interrupting lists break the container.
+    """
     if not text.strip(" \t") or _HEADING.match(text):
         return False
     if _THEMATIC_BREAK.match(text):
         return False
-    if _starts_list_marker(text):
+    if _starts_paragraph_interrupting_list(text):
         return False
     return _match_quote_marker(text, 0) is None and _fence_match(text) is None
 

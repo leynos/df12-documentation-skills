@@ -327,9 +327,10 @@ parser modules divide the work as follows:
   inside `skills/`, and formats missing-reference and prohibited-prefix
   diagnostics.
 - `tests/skill_markdown_block_scan.py` groups prose blocks and their physical
-  line maps.
+  line maps, and owns the `_BlockState.fence` and `_fence_step` fence-state
+  tracking.
 - `tests/skill_markdown_indentation.py` measures indentation and tab columns
-  and tracks fence state.
+  and recognizes fence delimiters through delimiter helpers.
 - `tests/skill_markdown_containers.py` matches and opens block quote and list
   containers.
 - `tests/skill_markdown_definitions.py` recognizes reference definitions and
@@ -361,10 +362,11 @@ The supported bundled reference forms are:
   split, while inline code paths remain literal, including any `#` character;
   image destinations nested inside a link label are checked too. Code spans
   inside a link label and link-shaped text inside an inline code span are not
-  treated as links. Reference-link labels are not scanned as paths, and an
-  outer link whose label contains another link is not treated as a link. Bare
-  relative Markdown destinations without a bundled prefix or an explicit `./` or
-  `../` prefix are treated as project references.
+  treated as links. Resolved reference-link labels are not scanned as paths;
+  unresolved reference-shaped text remains prose, so inline code inside its
+  label is still checked. An outer link whose label contains another link is
+  not treated as a link. Bare relative Markdown destinations without a bundled
+  prefix or an explicit `./` or `../` prefix are treated as project references.
 
 The check reports the source path, line number, reference, and missing target,
 then applies these parser rules:
@@ -385,7 +387,7 @@ then applies these parser rules:
   markers consume one optional padding column after tab expansion; and
   indentation columns use four-column tab stops. Lazy paragraph continuations
   preserve their containers unless an unindented paragraph-interrupting list
-  marker opens a new block.
+  marker opens a new block; ordered markers other than 1 remain prose.
 - Definitions (`skill_markdown_definitions.py`) accept labels that wrap and
   destinations that wrap, and titles may be single-line or multiline on the
   same or a following line. A definition title line ends the definition, so

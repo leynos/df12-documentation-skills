@@ -413,3 +413,53 @@ def test_non_breaking_space_kept_in_reference_labels(
         _report_expected("references/absent-outer.md"),
         "non-breaking space label was normalized or rejected incorrectly",
     )
+
+
+def test_unresolved_reference_label_code_span_is_prose(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An unresolved reference-shaped label keeps its inline code as prose."""
+    _assert_missing(
+        missing_report,
+        "[Read `references/absent.md`][unknown]\n",
+        _report_expected("references/absent.md"),
+        "unresolved reference-link label code span was hidden as a label",
+    )
+
+
+def test_resolved_reference_label_code_span_is_excluded(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A resolved reference link still hides inline code inside its label."""
+    assert (
+        missing_report(
+            markdown=(
+                "[Read `references/absent.md`][guide]\n\n[guide]: references/guide.md\n"
+            ),
+        )
+        == []
+    ), "resolved reference-link label code span was reported as prose"
+
+
+def test_non_interrupting_ordered_marker_preserves_lazy_quote(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """An ordered marker other than 1 cannot interrupt a quoted paragraph."""
+    _assert_missing(
+        missing_report,
+        "> Example: `text\n2. item\n` and `references/absent.md`.\n",
+        _report_expected("references/absent.md", line=3),
+        "non-interrupting ordered marker split a lazy quote continuation",
+    )
+
+
+def test_paragraph_interrupting_ordered_marker_keeps_code_split(
+    missing_report: Callable[..., list[str]],
+) -> None:
+    """A marker that starts at 1 splits a paragraph as CommonMark requires."""
+    assert (
+        missing_report(
+            markdown="> Example: `text\n1. item\n` and `references/absent.md`.\n",
+        )
+        == []
+    ), "paragraph-interrupting ordered marker did not split the quote"

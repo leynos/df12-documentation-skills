@@ -443,10 +443,6 @@ def test_manifest_fragments_resolve_by_reference_kind(
             "link label was treated as a separate path",
         ),
         (
-            "Read [`references/absent-label.md`][guide].\n",
-            "unresolved reference-link label was treated as a separate path",
-        ),
-        (
             (
                 "Read [`references/absent-label.md`][guide].\n\n"
                 "[guide]: references/guide.md\n"
@@ -471,7 +467,6 @@ def test_manifest_fragments_resolve_by_reference_kind(
     ],
     ids=[
         "link-label",
-        "reference-link-label",
         "resolved-reference-link-label",
         "collapsed-reference-link-label",
         "inline-code-example",
