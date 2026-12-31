@@ -153,15 +153,12 @@ fmt: ## Format Markdown sources
 	$(MDTABLEFIX) --in-place $(MDTABLEFIX_SELECT) $(MDTABLEFIX_RULES)
 	$(MDLINT) --fix "**/*.md"
 
-# `YAMLLINT` above runs from the uv dev group; the tree-wide gate uses the copy
-# the estate installer puts on PATH.
-TREE_YAMLLINT ?= yamllint
 ACTIONLINT ?= actionlint
 
 # yamllint reads `.yamllint.yml`, which extends `.yamllint-estate.yml`, and
 # resolves that path against the working directory, so it runs from the root.
 yamllint: ## Lint every tracked YAML file strictly
-	git ls-files -z '*.yml' '*.yaml' | xargs -0 -r $(TREE_YAMLLINT) --strict --
+	git ls-files -z '*.yml' '*.yaml' | xargs -0 -r $(YAMLLINT) --strict --
 
 actionlint: ## Lint the GitHub Actions workflows, including their shell scripts
 	$(ACTIONLINT)
