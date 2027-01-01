@@ -55,10 +55,10 @@ wrapping, ordered-list style, tab handling, and node/cache ignore paths.
 `git diff --check` catches trailing whitespace and other patch hygiene defects.
 
 `make test` runs pytest under xdist (`pytest-xdist`, a development dependency),
-one worker per core. Set `PYTEST_XDIST_WORKERS` to change the number, for
-example `make test PYTEST_XDIST_WORKERS=0` to run in one process while
-debugging. Continuous integration runs `make test` on every pull request and
-push to `main` (`.github/workflows/test.yml`).
+one worker per core by default (`PYTEST_XDIST_WORKERS ?= auto`). Set the
+variable to change the number, for example `make test PYTEST_XDIST_WORKERS=0`
+to run in one process while debugging. Continuous integration runs `make test`
+on every pull request and push to `main` (`.github/workflows/test.yml`).
 
 Run the gates sequentially. The repository `Makefile` is the documented build
 driver, so automation can invoke the same targets as local development.
