@@ -47,6 +47,7 @@ YAMLLINT := $(UV_GATE) run --group dev -- yamllint
 SKILL_YAMLLINT_CONFIG := {extends: default, rules: {line-length: disable}}
 
 PYTHON_TESTS := tests
+PYTEST_XDIST_WORKERS ?= auto
 # `scripts/uv_gate.py` is the shared-actions helper, vendored byte for byte, so it
 # is not edited here; it ships with complete docstrings, so the gate covers it.
 INTERROGATE_TARGETS ?= $(PYTHON_TESTS) scripts \
@@ -147,7 +148,7 @@ skill-creator-validate: prepare
 # platform (upstream #425). PYTHONSAFEPATH keeps the script directory off
 # sys.path without patching or wrapping CmdMox.
 test: typecheck prepare
-	PYTHONSAFEPATH=1 $(UV_GATE) run --group dev -- pytest -v $(PYTHON_TESTS)
+	PYTHONSAFEPATH=1 $(UV_GATE) run --group dev -- pytest -v -n $(PYTEST_XDIST_WORKERS) $(PYTHON_TESTS)
 
 fmt: ## Format Markdown sources
 	$(MDTABLEFIX) --in-place $(MDTABLEFIX_SELECT) $(MDTABLEFIX_RULES)
