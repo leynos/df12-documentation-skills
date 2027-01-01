@@ -11,9 +11,9 @@ directory.
 
 ## When to read references
 
-Before generating any roadmap, read `references/conventions.md` for the full
-formatting rules, GIST alignment model, and a worked structural example. Follow
-those conventions exactly.
+Before generating any roadmap, read `references/conventions.md`, relative to
+the skill directory, for the full formatting rules, GIST alignment model, and a
+worked structural example. Follow those conventions exactly.
 
 ## Workflow
 
