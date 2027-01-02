@@ -200,7 +200,9 @@ _SEARCH_NAMES = _INDEX_NAMES | {"firecrawl_search": "web"}
 #: Another index named before that state ends the match, so it takes its own.
 _INDEX_STATE = re.compile(
     r"\b(?P<neither>neither\s+(?:the\s+)?)?(?P<names>(?:Research|Developer) Index"
-    r"(?:(?:,|\s+and|\s+or|\s+nor|\s)+(?:the\s+)?(?:Research|Developer) Index)*)"
+    # Each separator takes a comma or a whole run of space, so there is one
+    # way to match it.
+    r"(?:(?:,|\s+(?!\s)(?:and|or|nor)?)+(?:the\s+)?(?:Research|Developer) Index)*)"
     r"(?:(?!(?:Research|Developer) Index).)*?"
     r"\b(?:(?P<gone>unavailable|missing"
     r"|(?:not|never|no longer)\s+(?:available|connected))|available|connected)\b",
